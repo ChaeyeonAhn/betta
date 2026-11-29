@@ -1,0 +1,111 @@
+// What a visitor did, counted: for the two pages of their betta card. Runs on
+// the server (feedStats, from the feed it already keeps) and on the phone
+// (socialAxes, profile numbers). Erasable TypeScript, imported with .ts.
+
+import type { BettaStats, FeedEvent, Genome } from "./protocol.ts";
+
+/** The feed's part of BettaStats, counted once when the feed ends. */
+export function feedStats(events: FeedEvent[]) {
+  const n = (test: (e: FeedEvent) => boolean) => events.filter(test).length;
+  const of = (kind: FeedEvent["kind"], tag?: FeedEvent["tag"]) => n((e) => e.kind === kind && (tag === undefined || e.tag === tag));
+  const bragDwell = events.filter((e) => e.kind === "dwell" && e.tag === "brag").reduce((sum, e) => sum + (e.ms ?? 0), 0);
+  return {
+    likes: of("like"),
+    // Every × and Close the visitor pressed (a banner timing out isn't a press).
+    dismissed: n((e) => e.intent === true && (e.kind === "ignore" || e.kind === "close")),
+    scrolled: of("scroll"),
+    opened: of("tap"),
+    replied: of("reply"),
+    posted: of("post"),
+    friendAnswered: of("tap", "friend") + of("reply", "friend") + of("like", "friend"),
+    friendIgnored: of("ignore", "friend") + of("close", "friend"),
+    strangerKeptOut: of("decline", "stranger") + of("ignore", "stranger"),
+    strangerLetIn: of("accept", "stranger") + of("tap", "stranger"),
+    selfLooked: of("tap", "self"),
+    bragAttention: Math.round(bragDwell / 1000) + of("like", "brag") * 2 + of("tap", "brag"),
+  };
+}
+
+export type FeedStats = ReturnType<typeof feedStats>;
+
+const clamp = (v: number) => Math.min(1, Math.max(0, v));
+/** a / (a + b), pulled toward ½ by `prior` events so one gesture doesn't decide it. */
+const ratio = (a: number, b: number, prior: number) => (a + prior / 2) / (a + b + prior);
+/** 0 → 0, `half` → ½, rising toward 1. */
+const saturate = (v: number, half: number) => v / (v + half);
+
+/**
+ * The six axes of the card's social graph, each 0–1. Each is read from a
+ * different part of what the visitor did, so no two move together by construction:
+ *
+ *   warmth      friends' notices: answered (opened, replied, liked) vs let go
+ *   guard       strangers' requests: kept out (declined, ignored) vs let in
+ *   visibility  news about themselves opened, and posts made
+ *   comparison  attention on others' best moments (brag posts: seconds, likes, opens)
+ *   contact     meetings with other bettas in the open tank
+ *   drive       taps on the glass in the grid (their own or a helped one's)
+ */
+export const AXES = ["warmth", "guard", "visibility", "comparison", "contact", "drive"] as const;
+export type Axis = (typeof AXES)[number];
+
+export function socialAxes(stats: BettaStats): Record<Axis, number> {
+  return {
+    warmth: clamp(ratio(stats.friendAnswered, stats.friendIgnored, 2)),
+    guard: clamp(ratio(stats.strangerKeptOut, stats.strangerLetIn, 2)),
+    visibility: clamp(saturate(stats.selfLooked + stats.posted * 2, 3)),
+    comparison: clamp(saturate(stats.bragAttention, 8)),
+    contact: clamp(saturate(stats.met, 5)),
+    drive: clamp(saturate(stats.taps, 20)),
+  };
+}
+
+function seeded(text: string) {
+  let h = 2166136261;
+  for (const ch of text) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  return () => {
+    h = Math.imul(h ^ (h >>> 15), 2246822507);
+    h = Math.imul(h ^ (h >>> 13), 3266489909);
+    return ((h ^= h >>> 16) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Followers and following from how close the betta keeps to others: following
+ * grows with how much it reaches out (sociability, likes, meetings), followers
+ * with how much it is seen and met (sociability, fins, meetings). A little
+ * jitter per betta so two alike don't print the same numbers.
+ */
+export function followCounts(genome: Genome, stats: BettaStats, seed: string) {
+  const r = seeded(seed);
+  const following = Math.round((30 + genome.sociability * 520 + stats.likes * 6 + stats.met * 9) * (0.9 + r() * 0.2));
+  const followers = Math.round((18 + genome.sociability * 380 + genome.finLength * 420 + stats.met * 14 + stats.posted * 25) * (0.85 + r() * 0.3));
+  return { followers, following };
+}
+
+const BIOS: Record<Axis, [high: string, low: string]> = {
+  warmth: ["always answers. usually first.", "reads everything. replies to nothing."],
+  guard: ["dms closed. no strangers.", "accepts every request. hi :)"],
+  visibility: ["main character, small tank.", "lurker. you won't see me post."],
+  comparison: ["saving everyone's best day.", "doesn't check what others are up to."],
+  contact: ["met half the tank already.", "keeps to its own corner."],
+  drive: ["broke the glass and kept going.", "the grid was fine, honestly."],
+};
+
+/** One line for the profile: the betta's most marked trait, whichever way it leans. */
+export function bio(axes: Record<Axis, number>) {
+  const [axis, value] = (Object.entries(axes) as [Axis, number][])
+    .sort((a, b) => Math.abs(b[1] - 0.5) - Math.abs(a[1] - 0.5))[0];
+  return BIOS[axis][value >= 0.5 ? 0 : 1];
+}
+
+/** "1st", "2nd", … */
+export function ordinal(n: number) {
+  const tens = n % 100;
+  const suffix = tens >= 11 && tens <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th";
+  return `${n}${suffix}`;
+}
+
+/** A follower count as Instagram prints it: 1,204 · 12.4k. */
+export function compact(n: number) {
+  return n >= 10_000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, "")}k` : n.toLocaleString("en-US");
+}

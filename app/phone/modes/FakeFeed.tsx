@@ -379,6 +379,8 @@ function PostView({ post, liked, onLike, deadline, feedEnd, serverTime, log }: {
     };
     const observer = new IntersectionObserver(([entry]) => {
       inView = entry.intersectionRatio >= 0.6;
+      // The first time a post comes into view counts as one scrolled (one id per post, so it counts once).
+      if (inView) log({ kind: "scroll", tag: post.tag }, `scroll-${post.key}`);
       sync();
     }, { threshold: 0.6 });
     observer.observe(el);
@@ -394,7 +396,7 @@ function PostView({ post, liked, onLike, deadline, feedEnd, serverTime, log }: {
 
   return (
     <article ref={ref} className={styles.post}>
-      <p className={styles.author}>{post.author}</p>
+      <p className={styles.author}>@{post.author}</p>
       <div className={styles.image} />
       <div className={styles.postFoot}>
         <button className={styles.like} aria-label="Like" aria-pressed={liked} onClick={onLike}>

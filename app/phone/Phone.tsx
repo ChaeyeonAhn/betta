@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useBetta } from "@/hooks/useBetta";
 import { getPlayerId, shortTag } from "@/lib/playerId";
-import { CALL_MS, DARK_MS, TAPS_PER_PLAYER, WAKE_TEXT, wakeTypedAfter, type ClientToServer, type Hello, type Steer } from "@/lib/protocol";
+import { CALL_MS, DARK_MS, TAPS_PER_PLAYER, WAKE_TEXT, WAKE_TYPE_DELAY_MS, wakeTypedAfter, type ClientToServer, type Hello, type Steer } from "@/lib/protocol";
 import { WaterBackdrop } from "@/app/_components/PaintedWater";
 import { unlockAudio } from "@/app/_components/sound";
 import { crack, shatter } from "@/app/_components/chimes";
@@ -14,6 +14,7 @@ import { LookAround } from "./LookAround";
 import { Cell } from "./Cell";
 import { Helper } from "./Helper";
 import { WakeModal } from "./WakeModal";
+import { Subtitle } from "@/app/screen/scenes/Subtitle";
 import styles from "./phone.module.css";
 
 export function Phone({ room, socketUrl }: { room: string; socketUrl: string | null }) {
@@ -59,7 +60,7 @@ export function Phone({ room, socketUrl }: { room: string; socketUrl: string | n
   }, [me?.broken]);
 
   if (rejected) return <Centered>{rejected}</Centered>;
-  if (!me || !state) return <Centered dim>Connecting to the tank…</Centered>;
+  if (!me || !state) return <Connecting />;
 
   const waiting = state.stage === "input" || state.stage === "born";
   // Done: the feed stays under "you're all caught up!" (FakeFeed shows it), then black, then the betta.
@@ -89,7 +90,7 @@ export function Phone({ room, socketUrl }: { room: string; socketUrl: string | n
     );
   }
 
-  if (!connected) return <Centered dim>Connecting to the tank…</Centered>;
+  if (!connected) return <Connecting />;
 
   if (state.stage === "grid" && me.genome) {
     // Each tap cracks the glass, louder as it goes.
@@ -117,7 +118,7 @@ export function Phone({ room, socketUrl }: { room: string; socketUrl: string | n
   }
 
   if (state.stage === "open" && me.genome && cardDue) {
-    return <BettaCard genome={me.genome} playerId={me.id} name={shortTag(me.id).slice(1)} />;
+    return <BettaCard genome={me.genome} playerId={me.id} name={shortTag(me.id).slice(1)} stats={me.stats} />;
   }
 
   if (state.stage === "open" && me.genome) {
@@ -130,6 +131,28 @@ export function Phone({ room, socketUrl }: { room: string; socketUrl: string | n
 
 /** After the projection's last line is typed, the phone waits this long before asking. */
 const QUESTION_AFTER_MS = 2500;
+
+const CONNECTING = "connecting to the tank";
+/** Each round of the loader: typed, held, faded, then typed again. */
+const CONNECTING_HOLD_MS = wakeTypedAfter(CONNECTING) - WAKE_TYPE_DELAY_MS + 1800;
+const CONNECTING_CYCLE_MS = CONNECTING_HOLD_MS + 900 + 500;
+
+/** The loading screen: the wake's typed box, over and over, until the tank answers. */
+function Connecting() {
+  const [from, setFrom] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setTimeout(() => setFrom(Date.now()), from + CONNECTING_CYCLE_MS - Date.now());
+    return () => clearTimeout(timer);
+  }, [from]);
+  return (
+    <main className={styles.root}>
+      <WaterBackdrop />
+      {/* Starts typing at once, not after the wake's pause. */}
+      <Subtitle key={from} text={CONNECTING} from={from - WAKE_TYPE_DELAY_MS + 300} hold={CONNECTING_HOLD_MS + WAKE_TYPE_DELAY_MS}
+        place="center" ring={false} />
+    </main>
+  );
+}
 
 function Centered({ children, dim }: { children: React.ReactNode; dim?: boolean }) {
   return (

@@ -189,6 +189,8 @@ export function Open({ players, gridSize, socket, handoff, onReady }: {
           if (met === "bump" || met === "near") {
             meet(f, otherId, o.genome, now);
             meet(o, id, g, now);
+            // Counted for both betta cards (the server takes it from the admin projection only).
+            socket.current?.emit("met", { a: id, b: otherId });
           }
           if (met === "bump") {
             const flat = Math.hypot(dx, dy) || 1;

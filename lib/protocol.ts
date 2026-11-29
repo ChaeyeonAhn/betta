@@ -33,8 +33,9 @@ export type FeedEvent = {
    * ignore  a banner timed out or was swiped like     ♡ on a post or card
    * accept / decline  a stranger's request    reply    answered a friend
    * close   closed a card without reacting    post     pressed "+ Post"
+   * scroll  a post came into view for the first time (the card counts them)
    */
-  kind: "dwell" | "tap" | "ignore" | "like" | "accept" | "decline" | "reply" | "close" | "post";
+  kind: "dwell" | "tap" | "ignore" | "like" | "accept" | "decline" | "reply" | "close" | "post" | "scroll";
   tag: FeedTag;
   /** ms since the feed started. */
   t: number;
@@ -42,6 +43,35 @@ export type FeedEvent = {
   ms?: number;
   /** 0–1 hue of the post, for dwell on mood posts. */
   hue?: number;
+};
+
+/**
+ * What a visitor did, counted for their betta card (lib/stats.ts). The feed's
+ * counts are fixed when it ends; taps, meetings and the break order keep counting.
+ */
+export type BettaStats = {
+  likes: number;
+  /** × on banners and Close on cards, pressed. */
+  dismissed: number;
+  /** Posts that came into view. */
+  scrolled: number;
+  opened: number;
+  replied: number;
+  posted: number;
+  friendAnswered: number;
+  friendIgnored: number;
+  strangerKeptOut: number;
+  strangerLetIn: number;
+  selfLooked: number;
+  bragAttention: number;
+  /** Taps on glass in the grid, own or helped. */
+  taps: number;
+  /** Times it met another betta in the open tank (drifted close or bumped). */
+  met: number;
+  /** Which cell this was to break (1 = first), or null if the walls came down first. */
+  breakRank: number | null;
+  /** Visitor cells in the grid, for "3rd of 8". */
+  cells: number;
 };
 
 export type PlayerView = {
@@ -72,6 +102,8 @@ export type PlayerView = {
    * their phone at once: their feed ended CAUGHT_MS + DARK_MS before. Null until it ends.
    */
   revealAt: number | null;
+  /** For the betta card; null until the feed ends. */
+  stats: BettaStats | null;
 };
 
 /**
@@ -186,6 +218,8 @@ export type ClientToServer = {
   /** Born stage: send my betta from the phone to the screen. */
   release: () => void;
   steer: (steer: Steer) => void;
+  /** Admin projection, open stage: two bettas met (encounters.ts bump or near). */
+  met: (pair: { a: string; b: string }) => void;
   /** Grid stage, inside the cell: where the phone looks (useDeviceLook degrees), ~10Hz while it moves. */
   look: (look: Look) => void;
 };

@@ -42,6 +42,7 @@ import {
   WAKE_BEATS,
 } from "../lib/protocol.ts";
 import { genomeFromFeed } from "../lib/genome.ts";
+import { feedStats, type FeedStats } from "../lib/stats.ts";
 import { createGridLayout } from "../lib/gridLayout.ts";
 
 const PORT = Number(process.env.PORT) || 4000;
@@ -88,6 +89,11 @@ type Player = {
   stirred: boolean;
   /** When the grown betta shows on the projection and the phone (protocol CAUGHT_MS). */
   revealAt: number | null;
+  /** For the betta card: the feed's counts (when it ends), taps on glass, meetings in the open tank, which cell it was to break. */
+  feedStats: FeedStats | null;
+  taps: number;
+  met: number;
+  breakRank: number | null;
 };
 
 const session = {
@@ -128,6 +134,10 @@ function newPlayer(id: string): Player {
     look: null,
     stirred: false,
     revealAt: null,
+    feedStats: null,
+    taps: 0,
+    met: 0,
+    breakRank: null,
   };
 }
 
@@ -155,6 +165,7 @@ function nearestClosed(from: number | null): number | null {
 function breakCell(owner: Player) {
   owner.broken = true;
   owner.effort = TAPS_PER_PLAYER;
+  owner.breakRank = cells().filter((p) => p.broken).length;
   if (!closedCells().length) {
     console.log("walls down: every cell broken");
     setStage("open");
@@ -227,6 +238,7 @@ function finishFeed(player: Player) {
   // The phone says it's all caught up, goes dark, then the betta shows here and there at once.
   player.revealAt = Date.now() + CAUGHT_MS + DARK_MS;
   setGenome(player, genomeFromFeed(player.feed));
+  player.feedStats = feedStats(player.feed);
   release(player);
   player.phase = session.stage === "open" ? "free" : "caged";
   scheduleBroadcast();
@@ -280,6 +292,9 @@ function setStage(stage: Stage) {
       player.restless = 0;
       player.look = null;
       player.stirred = false;
+      player.taps = 0;
+      player.breakRank = null;
+      if (stage === "input") player.met = 0;
     }
   }
   if (stage === "grid") {
@@ -351,6 +366,13 @@ function snapshot(): SessionState {
       helping: p.helping,
       stirred: p.stirred,
       revealAt: p.revealAt,
+      stats: p.feedStats && {
+        ...p.feedStats,
+        taps: p.taps,
+        met: p.met,
+        breakRank: p.breakRank,
+        cells: cells().length,
+      },
     })),
     effort: {
       total: cells().reduce((sum, p) => sum + Math.min(TAPS_PER_PLAYER, p.effort), 0),
@@ -462,7 +484,7 @@ io.on("connection", (socket) => {
     }
     for (const event of (Array.isArray(events) ? events : []).slice(0, 500)) {
       if (!event || !Number.isFinite(event.t) || event.t < 0 || event.t > FEED_MS
-        || event.t > elapsed + 1000 || !["dwell", "tap", "ignore", "like", "accept", "decline", "reply", "close", "post"].includes(event.kind)
+        || event.t > elapsed + 1000 || !["dwell", "tap", "ignore", "like", "accept", "decline", "reply", "close", "post", "scroll"].includes(event.kind)
         || !["brag", "mood", "friend", "stranger", "self"].includes(event.tag)
         || (event.ms !== undefined && (!Number.isFinite(event.ms) || event.ms < 0 || event.ms > FEED_MS))
         || (event.hue !== undefined && (!Number.isFinite(event.hue) || event.hue < 0 || event.hue > 1))) continue;
@@ -492,6 +514,7 @@ io.on("connection", (socket) => {
     const cell = isFree(player) ? cellAt(player.helping) : player;
     if (!cell || cell.broken) return;
     cell.effort += taps;
+    player.taps += taps;
     if (cell.effort >= TAPS_PER_PLAYER) breakCell(cell);
     scheduleBroadcast();
   });
@@ -532,6 +555,16 @@ io.on("connection", (socket) => {
     const player = playerOf(socket);
     if (!player) return;
     release(player);
+    scheduleBroadcast();
+  });
+
+  // The projection saw two bettas meet in the open tank.
+  socket.on("met", (pair) => {
+    if (socket.data.role !== "screen" || !socket.data.admin || session.stage !== "open") return;
+    const a = session.players.get(String(pair?.a)), b = session.players.get(String(pair?.b));
+    if (!a || !b || a === b) return;
+    a.met += 1;
+    b.met += 1;
     scheduleBroadcast();
   });
 
