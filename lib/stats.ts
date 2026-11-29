@@ -98,13 +98,6 @@ export function bio(axes: Record<Axis, number>) {
   return BIOS[axis][value >= 0.5 ? 0 : 1];
 }
 
-/** "1st", "2nd", … */
-export function ordinal(n: number) {
-  const tens = n % 100;
-  const suffix = tens >= 11 && tens <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th";
-  return `${n}${suffix}`;
-}
-
 /** A follower count as Instagram prints it: 1,204 · 12.4k. */
 export function compact(n: number) {
   return n >= 10_000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, "")}k` : n.toLocaleString("en-US");

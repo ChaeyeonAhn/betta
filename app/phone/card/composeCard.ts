@@ -2,13 +2,14 @@
 // lines. The phone shows these pictures (BettaCard.tsx swipes between them) and
 // Save / Share hands out the same two PNGs.
 //
-//   profile  the betta's Instagram-style profile: handle, avatar, posts /
-//            followers / following (lib/stats.ts followCounts), a one-line
-//            bio, a row of posts (placeholders), then what the visitor did, counted
-//   social   the six social axes (lib/stats.ts socialAxes) as a hexagon, the
-//            betta in the middle, and where each axis comes from
+//   profile  the betta's Instagram-style profile, nothing else: the avatar,
+//            posts / followers / following (lib/stats.ts followCounts), its
+//            name and a one-line bio, and a grid of posts (placeholders)
+//   social   the six social axes (lib/stats.ts socialAxes) as a hexagon with
+//            a score at each corner and the betta in the middle; what each
+//            axis means is behind the phone's "?" (AXIS_MEANING), not on the card
 
-import { AXES, bio, compact, followCounts, ordinal, socialAxes, type Axis } from "@/lib/stats";
+import { AXES, bio, compact, followCounts, socialAxes, type Axis } from "@/lib/stats";
 import type { BettaStats, Genome } from "@/lib/protocol";
 import { colourName } from "./traits";
 
@@ -20,8 +21,8 @@ export const CARD = {
   margin: 88,
   footer: 1274,
   /** The social page's hexagon: centre and radius; the live betta sits in `fish`. */
-  hex: { x: 540, y: 600, r: 300 },
-  fish: { x: 360, y: 474, w: 360, h: 252 },
+  hex: { x: 540, y: 660, r: 330 },
+  fish: { x: 350, y: 527, w: 380, h: 266 },
 };
 
 export const CARD_FOOTER = "betta project";
@@ -30,21 +31,20 @@ export const CARD_FISH_SIZE = 112 * 0.8;
 const MONO = 'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace';
 export const cardDate = (date: Date) => date.toISOString().slice(0, 10);
 
-/** Where each social axis comes from, for the legend under the hexagon. */
-export const AXIS_SOURCE: Record<Axis, string> = {
-  warmth: "answered friends",
-  guard: "kept strangers out",
-  visibility: "looked at itself, posted",
-  comparison: "watched others' best days",
-  contact: "met other bettas",
-  drive: "tapped on the glass",
+/** What each social axis means, for the phone's "?" (each reads a different part of what the visitor did). */
+export const AXIS_MEANING: Record<Axis, string> = {
+  warmth: "how often it answered friends, rather than letting them go",
+  guard: "how firmly it kept strangers out",
+  visibility: "how much it looked at news about itself, and posted",
+  comparison: "how long it watched other people's best days",
+  contact: "how often it met other bettas in the open tank",
+  drive: "how hard it tapped on the glass to get out",
 };
 
 export type CardInput = {
   fish: ImageBitmap;
   genome: Genome;
   stats: BettaStats;
-  handle: string;
   seed: string;
   date: Date;
 };
@@ -69,16 +69,6 @@ const font = (ctx: CanvasRenderingContext2D, size: number, weight = 400) => {
   ctx.font = `${weight} ${size}px ${MONO}`;
 };
 
-function header(ctx: CanvasRenderingContext2D, handle: string, right: string) {
-  const { W, margin } = CARD;
-  font(ctx, 30, 700);
-  ctx.textAlign = "left";
-  ctx.fillText(handle, margin, 128);
-  font(ctx, 22);
-  ctx.textAlign = "right";
-  ctx.fillText(right, W - margin, 128);
-}
-
 function footer(ctx: CanvasRenderingContext2D, date: Date) {
   const { W, margin } = CARD;
   font(ctx, 22);
@@ -89,40 +79,16 @@ function footer(ctx: CanvasRenderingContext2D, date: Date) {
   ctx.fillText(CARD_FOOTER, W - margin, CARD.footer);
 }
 
-function rule(ctx: CanvasRenderingContext2D, y: number) {
-  const { W, margin } = CARD;
-  ctx.strokeStyle = "#fff";
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(margin, y);
-  ctx.lineTo(W - margin, y);
-  ctx.stroke();
-}
-
 const toBlob = (canvas: HTMLCanvasElement) =>
   new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("card"))), "image/png"));
 
-/** What the visitor did, as the profile's last block prints it. */
-export function measures(stats: BettaStats): [string, string][] {
-  return [
-    ["likes", String(stats.likes)],
-    ["x pressed", String(stats.dismissed)],
-    ["posts scrolled", String(stats.scrolled)],
-    ["replies", String(stats.replied)],
-    ["taps on glass", String(stats.taps)],
-    ["bettas met", String(stats.met)],
-    ["broke out", stats.breakRank === null ? "the walls came down first" : `${ordinal(stats.breakRank)} of ${stats.cells}`],
-  ];
-}
-
-export async function composeProfile({ fish, genome, stats, handle, seed, date }: CardInput): Promise<Blob> {
+export async function composeProfile({ fish, genome, stats, seed, date }: CardInput): Promise<Blob> {
   await document.fonts?.ready;
   const { canvas, ctx } = page();
   const { W, margin } = CARD;
-  header(ctx, handle, "profile");
 
   // The avatar: the betta in a ring.
-  const avatar = { x: margin + 100, y: 300, r: 100 };
+  const avatar = { x: margin + 110, y: 250, r: 110 };
   ctx.save();
   ctx.beginPath();
   ctx.arc(avatar.x, avatar.y, avatar.r, 0, Math.PI * 2);
@@ -138,50 +104,42 @@ export async function composeProfile({ fish, genome, stats, handle, seed, date }
 
   // posts · followers · following
   const { followers, following } = followCounts(genome, stats, seed);
-  const tiles = 3;
-  const counts: [string, string][] = [[String(tiles + stats.posted), "posts"], [compact(followers), "followers"], [compact(following), "following"]];
-  const left = avatar.x + avatar.r + 60;
+  const columns = 3;
+  const rows = 2;
+  const counts: [string, string][] = [[String(columns * rows + stats.posted), "posts"], [compact(followers), "followers"], [compact(following), "following"]];
+  const left = avatar.x + avatar.r + 50;
   const span = (W - margin - left) / counts.length;
   counts.forEach(([value, label], i) => {
     const cx = left + span * (i + 0.5);
     ctx.textAlign = "center";
-    font(ctx, 40, 700);
-    ctx.fillText(value, cx, 300);
+    font(ctx, 42, 700);
+    ctx.fillText(value, cx, 252);
     font(ctx, 22);
-    ctx.fillText(label, cx, 340);
+    ctx.fillText(label, cx, 292);
   });
 
-  // Name and the one line.
+  // Its name and the one line.
   ctx.textAlign = "left";
-  font(ctx, 26, 700);
-  ctx.fillText(`${colourName(genome.hue)} betta`, margin, 458);
+  font(ctx, 28, 700);
+  ctx.fillText(`${colourName(genome.hue)} betta`, margin, 430);
   font(ctx, 24);
-  ctx.fillText(bio(socialAxes(stats)), margin, 498);
+  ctx.fillText(bio(socialAxes(stats)), margin, 472);
 
-  // A row of posts: placeholders for now.
+  // The grid of posts: placeholders for now.
   const gap = 8;
-  const tile = (W - margin * 2 - gap * (tiles - 1)) / tiles;
-  for (let i = 0; i < tiles; i++) {
-    const x = margin + i * (tile + gap);
-    ctx.fillStyle = "#111";
-    ctx.fillRect(x, 540, tile, tile);
-    ctx.strokeStyle = "#333";
-    ctx.lineWidth = 1;
-    ctx.strokeRect(x + 0.5, 540.5, tile - 1, tile - 1);
+  const tile = (W - margin * 2 - gap * (columns - 1)) / columns;
+  const top = 530;
+  for (let row = 0; row < rows; row++) {
+    for (let column = 0; column < columns; column++) {
+      const x = margin + column * (tile + gap);
+      const y = top + row * (tile + gap);
+      ctx.fillStyle = "#111";
+      ctx.fillRect(x, y, tile, tile);
+      ctx.strokeStyle = "#333";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x + 0.5, y + 0.5, tile - 1, tile - 1);
+    }
   }
-  ctx.fillStyle = "#fff";
-
-  // What the visitor did.
-  const top = 540 + tile + 44;
-  rule(ctx, top);
-  font(ctx, 24);
-  measures(stats).forEach(([label, value], i) => {
-    const y = top + 58 + i * 48;
-    ctx.textAlign = "left";
-    ctx.fillText(label, margin, y);
-    ctx.textAlign = "right";
-    ctx.fillText(value, W - margin, y);
-  });
 
   footer(ctx, date);
   return toBlob(canvas);
@@ -194,11 +152,10 @@ export function corner(i: number, radius: number): [number, number] {
 }
 
 /** `withFish`: draw the still betta in the middle (the saved PNG); the phone lays a live one there instead. */
-export async function composeSocial({ fish, stats, handle, date }: CardInput, withFish: boolean): Promise<Blob> {
+export async function composeSocial({ fish, stats, date }: CardInput, withFish: boolean): Promise<Blob> {
   await document.fonts?.ready;
   const { canvas, ctx } = page();
-  const { margin, hex } = CARD;
-  header(ctx, handle, "social");
+  const { hex } = CARD;
   const axes = socialAxes(stats);
 
   const ring = (radius: number) => {
@@ -251,27 +208,17 @@ export async function composeSocial({ fish, stats, handle, date }: CardInput, wi
     ctx.drawImage(fish, x, y, w, h);
   }
 
-  // Each axis named at its corner, with its score out of 100.
+  // Each corner: its score out of 100, big, and the axis's name under it.
   AXES.forEach((axis, i) => {
-    const [x, y] = corner(i, hex.r + 46);
+    const [x, y] = corner(i, hex.r + 62);
     const side = Math.abs(x - hex.x) < 4 ? "center" : x > hex.x ? "left" : "right";
+    const dx = side === "left" ? -28 : side === "right" ? 28 : 0;
+    const up = y < hex.y - 4 ? -22 : y > hex.y + 4 ? 26 : 0;
     ctx.textAlign = side;
-    font(ctx, 24, 700);
-    ctx.fillText(axis, x, y - (y < hex.y ? 14 : -10));
+    font(ctx, 46, 700);
+    ctx.fillText(String(Math.round(axes[axis] * 100)), x + dx, y + up);
     font(ctx, 22);
-    ctx.fillText(String(Math.round(axes[axis] * 100)), x, y + (y < hex.y ? 16 : 38));
-  });
-
-  // Where each one comes from.
-  const top = hex.y + hex.r + 100;
-  rule(ctx, top);
-  font(ctx, 22);
-  AXES.forEach((axis, i) => {
-    const y = top + 44 + i * 34;
-    ctx.textAlign = "left";
-    ctx.fillText(axis, margin, y);
-    ctx.textAlign = "right";
-    ctx.fillText(AXIS_SOURCE[axis], CARD.W - margin, y);
+    ctx.fillText(axis, x + dx, y + up + 32);
   });
 
   footer(ctx, date);

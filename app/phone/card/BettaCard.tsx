@@ -2,7 +2,8 @@
 
 // Open stage, after the visitor's OPEN_MS with the console: their betta card,
 // two pages side by side to swipe between (composeCard.ts draws both):
-// the betta's profile, and its social hexagon with the live betta in the middle.
+// the betta's profile, and its social hexagon with the live betta in the middle;
+// a "?" on the hexagon opens what each axis means.
 // Save / Share hand out both PNGs (iOS goes through the share sheet, which has
 // "Save Image"). The betta also stays in the tank on the projection, and the
 // pages are redrawn when its numbers change (meetings keep counting).
@@ -10,7 +11,8 @@
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { BettaStats, Genome } from "@/lib/protocol";
-import { CARD, composeProfile, composeSocial } from "./composeCard";
+import { AXES } from "@/lib/stats";
+import { AXIS_MEANING, CARD, composeProfile, composeSocial } from "./composeCard";
 import styles from "./BettaCard.module.css";
 
 const CardSnapshot = dynamic(() => import("./CardSnapshot").then((module) => module.CardSnapshot), { ssr: false });
@@ -55,6 +57,7 @@ export function BettaCard({ genome, playerId, name, stats }: {
   const [date] = useState(() => new Date());
   const [handle] = useState(() => readHandle(name));
   const [page, setPage] = useState(0);
+  const [explained, setExplained] = useState(false);
   const strip = useRef<HTMLDivElement>(null);
   const numbers = stats ?? NO_STATS;
   const key = JSON.stringify(numbers);
@@ -71,7 +74,7 @@ export function BettaCard({ genome, playerId, name, stats }: {
   useEffect(() => {
     if (!fish) return;
     let cancelled = false;
-    const input = { fish, genome, stats: JSON.parse(key) as BettaStats, handle, seed: playerId, date };
+    const input = { fish, genome, stats: JSON.parse(key) as BettaStats, seed: playerId, date };
     Promise.all([composeProfile(input), composeSocial(input, false), composeSocial(input, true)])
       .then(([profile, social, socialSaved]) => {
         if (cancelled) return;
@@ -142,6 +145,8 @@ export function BettaCard({ genome, playerId, name, stats }: {
                 <div className={styles.fish} style={at({ left: box.x, top: box.y, width: box.w, height: box.h })}>
                   <CardFish genome={genome} playerId={playerId} />
                 </div>
+                <button type="button" className={styles.help} aria-label="what the axes mean"
+                  style={at({ right: CARD.frame + 28, top: CARD.frame + 28 })} onClick={() => setExplained(true)}>?</button>
               </div>
             </article>
           </div>
@@ -157,6 +162,18 @@ export function BettaCard({ genome, playerId, name, stats }: {
           </div>
         </div>
       </div>
+      {explained && (
+        <div className={styles.explain} role="dialog" aria-modal aria-label="what the axes mean" onClick={() => setExplained(false)}>
+          <dl className={styles.meanings}>
+            {AXES.map((axis) => (
+              <div key={axis}>
+                <dt>{axis}</dt>
+                <dd>{AXIS_MEANING[axis]}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      )}
       {!fish && !failed && <CardSnapshot genome={genome} playerId={playerId} onShot={shoot} />}
     </main>
   );
