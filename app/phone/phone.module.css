@@ -17,7 +17,6 @@
   font-family: var(--display-serif);
   font-weight: 500;
   font-size: clamp(36px, 10vw, 58px);
-  letter-spacing: -.045em;
 }
 
 .dim {

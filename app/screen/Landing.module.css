@@ -43,25 +43,27 @@
 .invitation h1 {
   margin: 0;
   border: 0;
-  font: 700 72px / 1 var(--font-mono);
-  letter-spacing: .04em;
+  padding: 8px 18px;
+  background: #000;
+  color: #fff;
+  font: 600 64px / 1 var(--font-mono);
   white-space: nowrap;
 }
 
 .qrCard {
-  margin-top: 26px;
+  margin-top: 30px;
   padding: 8px;
   background: #fff;
 }
 
 /* One line under the title, in the work's typed box: white on black. */
 .line {
-  margin: 18px 0 0;
+  /* Closer to the title than the QR is to it. */
+  margin: 10px 0 0;
   padding: 7px 12px;
   background: #000;
   color: #fff;
   font: 400 20px / 1.2 var(--font-mono);
-  letter-spacing: .02em;
 }
 
 .qrCard img {
