@@ -43,9 +43,8 @@
 .invitation h1 {
   margin: 0;
   border: 0;
-  font: 900 64px / 1 var(--font-sans);
-  letter-spacing: -.02em;
-  text-transform: uppercase;
+  font: 700 72px / 1 var(--font-mono);
+  letter-spacing: .04em;
   white-space: nowrap;
 }
 
@@ -55,11 +54,14 @@
   background: #fff;
 }
 
-/* One line under the title: what the visitor will find. */
+/* One line under the title, in the work's typed box: white on black. */
 .line {
-  margin: 16px 0 0;
-  font: 500 24px / 1.2 var(--font-sans);
-  letter-spacing: -.01em;
+  margin: 18px 0 0;
+  padding: 7px 12px;
+  background: #000;
+  color: #fff;
+  font: 400 20px / 1.2 var(--font-mono);
+  letter-spacing: .02em;
 }
 
 .qrCard img {

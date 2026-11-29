@@ -12,8 +12,8 @@ export function Landing({ diving, onDiveEnd }: { diving: boolean; onDiveEnd: () 
     >
       <div className={styles.air} aria-hidden />
       <div className={styles.invitation}>
-        <h1>Scan to dive into the Betta Project</h1>
-        <p className={styles.line}>Find your social media self.</p>
+        <h1>BETTA</h1>
+        <p className={styles.line}>find your social media self</p>
         <div className={styles.qrCard}>
           <img src="/qr-code.svg" alt="QR code to join Betta on your phone" width={66} height={66} />
         </div>
