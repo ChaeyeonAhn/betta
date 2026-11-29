@@ -300,5 +300,7 @@ If time runs short, drop in this order: late-joiner single cube (join only in th
 - [ ] Effort threshold, timeout, fade time: settle by running it with real people
 - [ ] Exhibition date, projector resolution and aspect, expected maximum visitors
 - [ ] Connection on the exhibition day: cloud (current) vs local router fallback
+- [ ] Tilt steering, held flat: in `open` (TiltConsole) and when a visitor is out of their cell and moves between closed cells (Helper), take the phone lying flat (level) as neutral and make steering easier from there
+- [ ] Looking around, held upright: inside the cell (the wake's look and after), take the phone held upright as neutral and make looking around easier from there
 - [x] Phone → laptop on the demo Wi‑Fi: doesn't work → cloud deploy / `dev:tunnel`
 - [x] Cloud move: done 11/19 (Vercel + EC2)
