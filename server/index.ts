@@ -13,6 +13,7 @@ import { Server, type Socket } from "socket.io";
 import { lanAddresses } from "../lib/lan.ts";
 import {
   CAUGHT_MS,
+  GROW_MS,
   DARK_MS,
   DEFAULT_ROOM,
   FILL_HOLD_MS,
@@ -604,7 +605,7 @@ setInterval(() => {
     const active = [...session.players.values()].filter((player) => player.socketId);
     // Everyone is done, and the last betta has had its moment.
     const lastReveal = Math.max(0, ...active.map((player) => player.revealAt ?? 0));
-    if (active.length && active.every((player) => player.feedDone) && now >= lastReveal + REVEAL_HOLD_MS) setStage("born");
+    if (active.length && active.every((player) => player.feedDone) && now >= lastReveal + GROW_MS + REVEAL_HOLD_MS) setStage("born");
   }
   if (session.stage === "born" && session.deadline && Date.now() >= session.deadline) {
     console.log("grid full: walls up");

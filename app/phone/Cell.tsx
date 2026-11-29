@@ -22,8 +22,8 @@ import { BettaVisual } from "@/app/screen/scenes/BettaCanvas";
 import { createGridLayout } from "@/app/screen/scenes/gridLayout";
 import { GridTank } from "@/app/screen/scenes/GridTank";
 import { Subtitle } from "@/app/screen/scenes/Subtitle";
-import { ENTER_DELAY_MS, ENTER_MS, escapeFrom, neonColor, useRevealed } from "@/app/screen/scenes/wake";
-import { REVEAL_GLOW_MS, TAPS_PER_PLAYER, WAKE_TEXT, wakeTypedAfter, type Look, type PlayerView, type SessionState } from "@/lib/protocol";
+import { ENTER_DELAY_MS, ENTER_MS, escapeFrom, growIcons, neonColor, useRevealed } from "@/app/screen/scenes/wake";
+import { GROW_MS, REVEAL_GLOW_MS, TAPS_PER_PLAYER, WAKE_TEXT, wakeTypedAfter, type Look, type PlayerView, type SessionState } from "@/lib/protocol";
 import { crack } from "@/app/_components/chimes";
 import styles from "./Cell.module.css";
 import { useDeviceLook } from "./useDeviceLook";
@@ -54,7 +54,10 @@ export function Cell({ state, me, slot, clockOffset, locked, onPush, onLook }: {
   // Everyone's betta, mine included, stays a grey fry until its reveal.
   const revealed = useRevealed(state.players, clockOffset);
   const myColor = neonColor(state.roundId, slot);
-  const glowFrom = me.revealAt === null ? Infinity : me.revealAt - clockOffset;
+  // Growing up: the icons circle the fry from revealAt, then the adult and the neon.
+  const growFrom = me.revealAt === null ? null : me.revealAt - clockOffset;
+  const grow = growFrom === null || walls ? undefined : { from: growFrom, kinds: growIcons(me.stats) };
+  const glowFrom = growFrom === null ? Infinity : growFrom + GROW_MS;
   const glow = { color: myColor, from: glowFrom, until: glowFrom + REVEAL_GLOW_MS };
   // Mine alone until the fill; then everyone, and the placeholders on the fill's clock.
   const alone = state.stage === "input";
@@ -65,6 +68,7 @@ export function Cell({ state, me, slot, clockOffset, locked, onPush, onLook }: {
           id: player.id, genome: revealed.has(player.id) ? player.genome : null, slot: player.slot,
           effort: player.effort, broken: player.broken, helping: player.helping,
           glow: player.id === me.id ? glow : undefined,
+          grow: player.id === me.id ? grow : undefined,
         }]
       : []);
 

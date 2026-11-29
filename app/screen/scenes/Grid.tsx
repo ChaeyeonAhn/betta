@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { BettaShape } from "@/app/_components/BettaShape";
 import { iconAspect, iconUrl } from "@/app/_components/surfaceIconImages";
 import { Hint } from "@/app/_components/Hint";
-import { REVEAL_GLOW_MS, WAKE_TEXT, wakeTypedAfter, type Look, type PlayerView, type SessionState } from "@/lib/protocol";
+import { GROW_MS, REVEAL_GLOW_MS, WAKE_TEXT, wakeTypedAfter, type Look, type PlayerView, type SessionState } from "@/lib/protocol";
 import { BettaVisual } from "./BettaCanvas";
 import styles from "./Grid.module.css";
 import { createGridLayout, type GridHandoff } from "./gridLayout";
@@ -12,7 +12,7 @@ import { crackLines } from "./cracks";
 import { REACTION_MS, type GridReactionEvent } from "./GridReaction";
 import { FRY_GENOME, GridTank } from "./GridTank";
 import { Subtitle } from "./Subtitle";
-import { escapeFrom as escapeStart, neonColor, useRevealed } from "./wake";
+import { escapeFrom as escapeStart, growIcons, neonColor, useRevealed } from "./wake";
 
 /** The wake's one line on the projection stays this long after it is typed, then fades and the tap icon comes. */
 const GO_LINE_HOLD_MS = 8000;
@@ -57,10 +57,13 @@ export function Grid({ state, leaving = false, reactions, clockOffset = 0, hando
           ...player,
           slot: player.slot,
           genome: revealed.has(player.id) ? player.genome : null,
+          // Its icons circle the fry as it grows; the adult and the neon come at the end of it.
+          grow: player.revealAt === null || walls || leaving ? undefined
+            : { from: player.revealAt - clockOffset, kinds: growIcons(player.stats) },
           glow: player.revealAt === null ? undefined : {
             color: neonColor(state.roundId, player.slot),
-            from: player.revealAt - clockOffset,
-            until: player.revealAt - clockOffset + REVEAL_GLOW_MS,
+            from: player.revealAt - clockOffset + GROW_MS,
+            until: player.revealAt - clockOffset + GROW_MS + REVEAL_GLOW_MS,
           },
         }]
       : []);

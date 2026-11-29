@@ -38,12 +38,13 @@ import {
   PerspectiveCamera,
   ShaderMaterial,
 } from "three";
-import { FILL_MS, TAPS_PER_PLAYER, type Genome } from "@/lib/protocol";
+import { FILL_MS, TAPS_PER_PLAYER, type Genome, type ReactionKind } from "@/lib/protocol";
 import { BettaCanvas, stagePoint } from "./BettaCanvas";
 import { BettaModel } from "./BettaModel";
 import { crackLines } from "./cracks";
 import { GridFillerFish } from "./GridFillerFish";
 import { GridReaction, type GridReactionEvent } from "./GridReaction";
+import { GrowOrbit } from "./GrowOrbit";
 import { GRID_CAMERA_DISTANCE, GRID_FISH, helperSpot, STAGE_H, STAGE_W, type createGridLayout, type GridHandoff } from "./gridLayout";
 import { swimmingPitch } from "./swimmingPitch";
 import { ENTER_MS, ESCAPE_BREAK_MS, ESCAPE_CRACKS_MS } from "./wake";
@@ -59,6 +60,8 @@ export type GridPlayer = {
   helping?: number | null;
   /** Its cell's edges glow in this colour from `from` until `until` (local epoch ms), fading in and out. */
   glow?: Glow;
+  /** Growing up: its icons circle the fry from `from` (local epoch ms) for GROW_MS (GrowOrbit). */
+  grow?: { from: number; kinds: ReactionKind[] };
 };
 export type Glow = { color: string; from: number; until: number };
 export const FRY_GENOME: Genome = { hue: 0, saturation: 0, finLength: 0.4, boundary: 0.5, sociability: 0.4 };
@@ -404,6 +407,7 @@ function VisitorCell({ player, x, y, side, reactions, inside, cracked, look, emp
                 growth={player.genome ? 1 : 0} juvenile />
             : !broken && <FrontCracks id={player.id} effort={inside} side={side} />}
           {cracked !== undefined && !broken && <FrontCracks id={player.id} effort={cracked} side={side} />}
+          {player.grow && !broken && inside === undefined && <GrowOrbit from={player.grow.from} kinds={player.grow.kinds} side={side} />}
           {reactions.map((reaction) => (
             <GridReaction key={reaction.id} reaction={reaction} side={side} base={center} />
           ))}

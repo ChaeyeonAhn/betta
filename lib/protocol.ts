@@ -113,6 +113,12 @@ export type PlayerView = {
  * colour for REVEAL_GLOW_MS. The room moves on to `born` REVEAL_HOLD_MS after the last reveal.
  */
 export const CAUGHT_MS = 5000;
+/**
+ * From `revealAt`, the visitor's icons (the reactions their feed gave) circle
+ * the fry, faster and closer, for GROW_MS; then they sink into it, it turns
+ * into the adult and its cube glows, on the phone and the projection at once.
+ */
+export const GROW_MS = 6000;
 export const DARK_MS = 4000;
 export const REVEAL_GLOW_MS = 12_000;
 export const REVEAL_HOLD_MS = 13_000;

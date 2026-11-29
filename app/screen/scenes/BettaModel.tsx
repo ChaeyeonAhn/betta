@@ -115,7 +115,7 @@ export function BettaModel({ genome, seed, size, followHeading = false, growth, 
     }
     if (growth !== undefined && scaled.current) {
       // A juvenile's reveal takes a couple of seconds, so the adult shows itself rather than pops in.
-      const g = grown.current = MathUtils.damp(grown.current, growth, juvenile ? 1.6 : 2.5, delta);
+      const g = grown.current = MathUtils.damp(grown.current, growth, juvenile ? 3.2 : 2.5, delta);
       const frySize = juvenile ? 0.30 : 0.35;
       scaled.current.scale.setScalar(size * MathUtils.lerp(frySize, 1, g));
       for (const { uniforms } of [skin, membrane]) {

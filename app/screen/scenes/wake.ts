@@ -3,7 +3,7 @@
 // betta shows, when the phone swims in, when the placeholder breaks out.
 
 import { useEffect, useMemo, useState } from "react";
-import { WAKE_BEAT_MS, type PlayerView, type Wake } from "@/lib/protocol";
+import { GROW_MS, WAKE_BEAT_MS, type BettaStats, type PlayerView, type ReactionKind, type Wake } from "@/lib/protocol";
 
 /** In the `enter` beat the phone's camera waits outside a moment, then swims in over ENTER_MS. */
 export const ENTER_DELAY_MS = 2500;
@@ -49,7 +49,7 @@ export function escapeFrom(wake: Wake | null | undefined, clockOffset: number) {
 export function useRevealed(players: readonly PlayerView[], clockOffset: number) {
   const [now, setNow] = useState(() => Date.now());
   const pending = players
-    .map((p) => (p.revealAt === null ? Infinity : p.revealAt - clockOffset))
+    .map((p) => (p.revealAt === null ? Infinity : p.revealAt - clockOffset + GROW_MS))
     .filter((at) => at > now && Number.isFinite(at));
   const next = pending.length ? Math.min(...pending) : null;
   useEffect(() => {
@@ -59,7 +59,36 @@ export function useRevealed(players: readonly PlayerView[], clockOffset: number)
   }, [next]);
   const key = players.map((p) => `${p.id}:${p.revealAt}`).join(",");
   return useMemo(() => new Set(players
-    .filter((p) => p.revealAt !== null && p.revealAt - clockOffset <= now)
+    .filter((p) => p.revealAt !== null && p.revealAt - clockOffset + GROW_MS <= now)
     .map((p) => p.id)),
   [key, now, clockOffset]);
+}
+
+const MAX_GROW_ICONS = 12;
+
+/**
+ * The icons that circle a fry as it grows: the reactions its visitor's feed
+ * gave the projection (server reactionFor), roughly in proportion, at most
+ * MAX_GROW_ICONS, taking turns so every kind they made shows at least once.
+ */
+export function growIcons(stats: BettaStats | null): ReactionKind[] {
+  const counts: [ReactionKind, number][] = stats ? [
+    ["heart", stats.likes],
+    ["happy", stats.opened],
+    ["message", stats.replied],
+    ["share", stats.posted],
+    ["mad", stats.strangerKeptOut],
+    ["sad", stats.dismissed],
+    ["serious", Math.ceil(stats.scrolled / 8)],
+  ] : [];
+  const left = counts.filter(([, n]) => n > 0).map(([kind, n]) => ({ kind, n }));
+  const icons: ReactionKind[] = [];
+  while (icons.length < MAX_GROW_ICONS && left.some((k) => k.n > 0)) {
+    for (const k of left) {
+      if (k.n <= 0 || icons.length >= MAX_GROW_ICONS) continue;
+      icons.push(k.kind);
+      k.n -= 1;
+    }
+  }
+  return icons.length ? icons : ["serious", "serious", "serious"];
 }
