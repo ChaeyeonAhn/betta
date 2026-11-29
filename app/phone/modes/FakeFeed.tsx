@@ -1,11 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Image from "next/image";
 import { BANNER_MS, NOTICES, POSTS, feedPage, noticeSchedule, personalize, type CardAction, type Notice } from "@/lib/feed";
 import { FEED_MS, WAKE_TEXT, type ClientToServer, type FeedEvent } from "@/lib/protocol";
 import { notify, preloadChimes } from "@/app/_components/chimes";
 import { loadSound, playSound } from "@/app/_components/sound";
 import { WakeModal } from "../WakeModal";
+import { feedPhotoDescriptions } from "./feedPhotos";
 import styles from "./FakeFeed.module.css";
 
 type Banner = { notice: Notice; key: string; at: number };
@@ -299,7 +301,7 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
           <div className={styles.scrim} onClick={() => react("close")}>
             <div className={styles.card} onClick={(e) => e.stopPropagation()}>
               <p className={styles.cardTitle}>{cardContent.title}</p>
-              {cardContent.photo && <div className={styles.cardImage} />}
+              {card && cardContent.photo && <FeedPhoto id={card.notice.id} inCard />}
               {cardContent.body && <p className={styles.cardBody}>{cardContent.body}</p>}
               <div className={styles.cardActions}>
                 {cardContent.actions.map((action) => (
@@ -336,6 +338,20 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
       {/* The moment the 45 seconds are up (before the server has even heard), until the phone goes dark. */}
       {(over || done) && <WakeModal kind="caught" />}
     </div>
+  );
+}
+
+function FeedPhoto({ id, inCard = false }: { id: string; inCard?: boolean }) {
+  return (
+    <Image
+      className={inCard ? styles.cardImage : styles.image}
+      src={`/feed-photos/${id}.webp`}
+      alt={feedPhotoDescriptions[id]}
+      width={900}
+      height={675}
+      loading={inCard ? "eager" : "lazy"}
+      unoptimized
+    />
   );
 }
 
@@ -397,7 +413,7 @@ function PostView({ post, liked, onLike, deadline, feedEnd, serverTime, log }: {
   return (
     <article ref={ref} className={styles.post}>
       <p className={styles.author}>@{post.author}</p>
-      <div className={styles.image} />
+      <FeedPhoto id={post.id} />
       <div className={styles.postFoot}>
         <button className={styles.like} aria-label="Like" aria-pressed={liked} onClick={onLike}>
           {liked ? "♥" : "♡"}

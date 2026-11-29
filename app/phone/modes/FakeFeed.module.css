@@ -94,16 +94,15 @@
 /* A photo drawn in lines: frame, a horizon, a sun. Mood posts carry their colour on the horizon. */
 .image,
 .cardImage {
-  position: relative;
-  border: 1px solid var(--line);
-}
-
-.image {
+  display: block;
+  width: 100%;
+  height: auto;
   aspect-ratio: 4 / 3;
+  object-fit: cover;
 }
 
 .cardImage {
-  height: 120px;
+  max-height: 35dvh;
 }
 
 .postFoot {
