@@ -86,9 +86,10 @@
   66%, 100% { opacity: 0; }
 }
 
+/* The title, its line and the QR rise away and fade out as the camera goes down. */
 @keyframes invitationLift {
   0% { transform: translateY(0); opacity: 1; }
-  36% { opacity: 1; }
+  45% { opacity: 0; }
   75%, 100% { transform: translateY(-500px); opacity: 0; }
 }
 

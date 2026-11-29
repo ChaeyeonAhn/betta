@@ -21,7 +21,7 @@ const SHRINK_S = GROW_S - 3;
 /** Turns per second: slow. */
 const TURN = 0.12;
 const RADIUS = 0.34;
-const ICON = 0.12;
+const ICON = 0.08;
 
 export function GrowOrbit({ from, kinds, side }: { from: number; kinds: ReactionKind[]; side: number }) {
   return (

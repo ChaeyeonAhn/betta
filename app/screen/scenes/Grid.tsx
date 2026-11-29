@@ -106,7 +106,7 @@ export function Grid({ state, leaving = false, reactions, clockOffset = 0, hando
           <Hint kind={hint} size={64} className={styles.hint} />
         </footer>
       )}
-      {beat === "go" && !leaving && <Subtitle key={`${state.roundId}:go`} text={WAKE_TEXT.go} from={wakeAt} hold={goHold} />}
+      {beat === "go" && !leaving && <Subtitle key={`${state.roundId}:go`} text={WAKE_TEXT.go} from={wakeAt} hold={goHold} place="middle" />}
     </section>
   );
 }

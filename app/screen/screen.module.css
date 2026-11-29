@@ -17,15 +17,6 @@
   background: #000;
 }
 
-.frame::after {
-  position: absolute;
-  inset: 0;
-  /* Above the entry layer (2), so the display edge shows while lining up the projector in the lobby. */
-  z-index: 3;
-  border: 1px solid #a5b2c6;
-  content: "";
-  pointer-events: none;
-}
 
 .entry {
   --dive-time: var(--entry-duration);

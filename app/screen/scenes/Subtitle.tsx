@@ -20,8 +20,8 @@ export function Subtitle({ text, from, hold = Infinity, place = "bottom", ring =
   from: number;
   /** ms after `from` that the line starts to fade (Infinity: it stays). */
   hold?: number;
-  /** bottom: the projection; low: a phone, above its hint; center: a phone's question. */
-  place?: "bottom" | "low" | "center";
+  /** middle: the projection's centre; bottom: its foot; low: a phone, above its hint; center: a phone's question. */
+  place?: "middle" | "bottom" | "low" | "center";
   ring?: boolean;
 }) {
   const typed = () => Math.max(0, Math.min(text.length, Math.floor((Date.now() - from - WAKE_TYPE_DELAY_MS) / WAKE_CHAR_MS)));

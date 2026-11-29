@@ -19,7 +19,8 @@
   bottom: calc(118px + env(safe-area-inset-bottom));
 }
 
-.root[data-place="center"] {
+.root[data-place="center"],
+.root[data-place="middle"] {
   top: 50%;
   translate: 0 -50%;
 }
@@ -35,7 +36,8 @@
   white-space: pre;
 }
 
-.root:not([data-place="bottom"]) .line {
+.root[data-place="low"] .line,
+.root[data-place="center"] .line {
   font-size: 14px;
 }
 

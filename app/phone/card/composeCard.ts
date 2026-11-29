@@ -30,6 +30,8 @@ export const CARD_FOOTER = "BETTA PROJECT";
 /** The betta's size in its 720 × 504 render (BettaModel units, 182 tall view). */
 export const CARD_FISH_SIZE = 112 * 0.8;
 const MONO = 'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace';
+/** The card's words in the phone's own face, like Instagram; only the date and BETTA PROJECT stay mono. */
+export const SANS = 'system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Inter, Arial, sans-serif';
 export const cardDate = (date: Date) => date.toISOString().slice(0, 10);
 
 /** What each social axis means, for the phone's "?" (each reads a different part of what the visitor did). */
@@ -68,13 +70,13 @@ function page() {
   return { canvas, ctx };
 }
 
-const font = (ctx: CanvasRenderingContext2D, size: number, weight = 400) => {
-  ctx.font = `${weight} ${size}px ${MONO}`;
+const font = (ctx: CanvasRenderingContext2D, size: number, weight = 400, family = SANS) => {
+  ctx.font = `${weight} ${size}px ${family}`;
 };
 
 function footer(ctx: CanvasRenderingContext2D, date: Date) {
   const { W, margin } = CARD;
-  font(ctx, 22);
+  font(ctx, 22, 400, MONO);
   ctx.fillStyle = "#fff";
   ctx.textAlign = "left";
   ctx.fillText(cardDate(date), margin, CARD.footer);
@@ -117,7 +119,7 @@ export async function composeProfile({ fish, genome, stats, name, seed, date }: 
   counts.forEach(([value, label], i) => {
     const cx = left + span * (i + 0.5);
     ctx.textAlign = "center";
-    font(ctx, 48, 700);
+    font(ctx, 48, 600);
     ctx.fillText(value, cx, 240);
     font(ctx, 26);
     ctx.fillText(label, cx, 292);
@@ -125,7 +127,7 @@ export async function composeProfile({ fish, genome, stats, name, seed, date }: 
 
   // The visitor's name and the one line.
   ctx.textAlign = "left";
-  font(ctx, 28, 700);
+  font(ctx, 28, 600);
   ctx.fillText(name.toLowerCase(), margin, 430);
   font(ctx, 24);
   ctx.fillText(bio(socialAxes(stats)), margin, 472);
@@ -215,7 +217,7 @@ export async function composeSocial({ fish, stats, date }: CardInput, withFish: 
     const dx = side === "left" ? -28 : side === "right" ? 28 : 0;
     const up = y < hex.y - 4 ? -22 : y > hex.y + 4 ? 26 : 0;
     ctx.textAlign = side;
-    font(ctx, 46, 700);
+    font(ctx, 46, 600);
     ctx.fillText(String(Math.round(axes[axis] * 100)), x + dx, y + up);
     font(ctx, 22);
     ctx.fillText(axis.toUpperCase(), x + dx, y + up + 44);
