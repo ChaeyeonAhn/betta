@@ -75,9 +75,10 @@
   animation: invitationLift var(--dive-time) var(--dive-easing) forwards;
 }
 
+/* Gone behind the water once the camera is under (about 60%), so the white room never shows through as the water clears. */
 @keyframes reveal {
-  0%, 85% { opacity: 1; }
-  100% { opacity: 0; }
+  0%, 62% { opacity: 1; }
+  66%, 100% { opacity: 0; }
 }
 
 @keyframes invitationLift {

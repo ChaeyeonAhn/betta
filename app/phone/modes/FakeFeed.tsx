@@ -6,7 +6,7 @@ import { BANNER_MS, NOTICES, POSTS, feedPage, noticeSchedule, personalize, type 
 import { FEED_MS, WAKE_TEXT, type ClientToServer, type FeedEvent } from "@/lib/protocol";
 import { notify, preloadChimes } from "@/app/_components/chimes";
 import { loadSound, playSound } from "@/app/_components/sound";
-import { WakeModal } from "../WakeModal";
+import { MODAL_HOLD_MS, WakeModal } from "../WakeModal";
 import { feedPhotoDescriptions } from "./feedPhotos";
 import styles from "./FakeFeed.module.css";
 
@@ -88,11 +88,12 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
     (document.activeElement as HTMLElement | null)?.blur?.();
     setNamed(true);
   };
-  const start = () => {
-    if (!connected) return;
-    pop();
-    setStartRequested(true);
-  };
+  // "surf through the app!" ignores taps and goes by itself; the 45 seconds start then.
+  useEffect(() => {
+    if (!named || startRequested) return;
+    const timer = setTimeout(() => setStartRequested(true), MODAL_HOLD_MS);
+    return () => clearTimeout(timer);
+  }, [named, startRequested]);
   const intro = startedAt === null && !done && !startRequested;
   const active = deadline !== null && !done && !over;
   const serverTime = useCallback(() => Date.now() + clockOffset, [clockOffset]);
@@ -319,7 +320,7 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
       </section>
 
       {intro && !called && <WakeModal kind="dark" />}
-      {intro && called && named && <WakeModal kind="surf" onTap={start} />}
+      {intro && called && named && <WakeModal kind="surf" />}
       {intro && called && !named && (
         <dialog
           ref={dialogRef}

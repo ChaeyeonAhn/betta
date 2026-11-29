@@ -12,6 +12,7 @@ import { crackLines } from "./cracks";
 import { REACTION_MS, type GridReactionEvent } from "./GridReaction";
 import { FRY_GENOME, GridTank } from "./GridTank";
 import { Subtitle } from "./Subtitle";
+import { DIVE_REVEAL_MS } from "@/app/_components/waterEntry";
 import { escapeFrom as escapeStart, growIcons, neonColor, useRevealed } from "./wake";
 
 /** The wake's one line on the projection stays this long after it is typed, then fades and the tap icon comes. */
@@ -49,6 +50,8 @@ export function Grid({ state, leaving = false, reactions, clockOffset = 0, hando
     : beat === "look" || beat === "escape" ? "turn"
     : null;
   const fillStart = state.fillAt === null ? null : state.fillAt - clockOffset;
+  // As the dive's water clears, the cages come one by one into the deep (input only).
+  const buildStart = state.stage === "input" ? state.stageAt - clockOffset + DIVE_REVEAL_MS : null;
   const layout = useMemo(() => createGridLayout(state.gridSize), [state.gridSize]);
   const { slots, side } = layout;
   const bettas = state.players.flatMap((player) =>
@@ -83,6 +86,7 @@ export function Grid({ state, leaving = false, reactions, clockOffset = 0, hando
                 <div className={styles.fallbackFish} data-fry={!player.genome}>
                   <BettaShape genome={player.genome ?? FRY_GENOME} size={side * 0.78} />
                 </div>
+                {walls && !player.broken && <Cracks player={player} side={side} />}
                 {reactions?.filter(({ playerId }) => playerId === player.id).map((reaction) => (
                   <FallbackReaction key={reaction.id} reaction={reaction} side={side} />
                 ))}
@@ -93,16 +97,9 @@ export function Grid({ state, leaving = false, reactions, clockOffset = 0, hando
       })}>
         <GridTank players={bettas} layout={layout} reactions={reactions} leaving={leaving}
           fillStart={fillStart} full={walls || leaving} handoff={handoff}
-          looks={walls && !leaving ? looks : undefined} shake={walls && !leaving ? shake : undefined} escapeFrom={escapeFrom} />
+          looks={walls && !leaving ? looks : undefined} shake={walls && !leaving ? shake : undefined} escapeFrom={escapeFrom}
+          buildStart={buildStart} />
       </BettaVisual>
-      {walls && !leaving && bettas.filter((player) => !player.broken).map((player) => {
-        const { x, y } = slots[player.slot];
-        return (
-          <div key={player.id} className={styles.cell} style={{ left: x - side / 2, top: y - side / 2, width: side, height: side }}>
-            <Cracks player={player} side={side} />
-          </div>
-        );
-      })}
 
       {hint && (
         <footer className={styles.footer}>
@@ -134,7 +131,7 @@ function FallbackReaction({ reaction, side }: { reaction: GridReactionEvent; sid
   );
 }
 
-/** Crack lines that grow with this player's taps (cracks.ts, shared with their phone). */
+/** Without WebGL: crack lines that grow with this player's taps (cracks.ts; the 3D tank draws the same ones on its glass, so they shake with it). */
 function Cracks({ player, side }: { player: PlayerView; side: number }) {
   const lines = crackLines(player.id, player.effort);
   if (!lines.length) return null;

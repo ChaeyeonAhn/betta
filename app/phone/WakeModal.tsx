@@ -3,13 +3,16 @@
 // The phone stepping aside for the projection, in words or in black.
 //   caught    as the feed ends: "you're all caught up!", a modal that can't be closed
 //   dark      then black, while the projection gets ready to show the betta
-//   surf      after the name: "surf through the app!", until tapped
-//   question  the grid's wake: "why not break it?", typed in its box, until the visitor taps it
+//   surf      after the name: "surf through the app!" (taps don't close it; it goes by itself)
+//   question  the grid's wake: "why not break it?", typed in its box (the same)
 // Words only explain; an action's icon comes when it is due (Cell's hint).
 
 import { Subtitle } from "@/app/screen/scenes/Subtitle";
 import { WAKE_TEXT } from "@/lib/protocol";
 import styles from "./WakeModal.module.css";
+
+/** The must-read modals ("surf through the app!", "why not break it?" once typed) stay this long and ignore taps. */
+export const MODAL_HOLD_MS = 5000;
 
 export function WakeModal({ kind, onTap, from = 0 }: {
   kind: "caught" | "dark" | "surf" | "question";

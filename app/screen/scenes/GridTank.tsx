@@ -150,7 +150,7 @@ function cubeCenter([x, y, z]: Point, side: number): Point {
  */
 function buildGrid(layout: Layout, occupied: ReadonlySet<number>, wide: boolean, own?: number) {
   const { slots, side, rows, columns, pitchX, pitchY } = layout;
-  type Cell = { front: Point; quiet: boolean; fish: number; line: number; seated: boolean; slot: number };
+  type Cell = { front: Point; quiet: boolean; fish: number; line: number; build: number; seated: boolean; slot: number };
   const cells: Cell[] = [];
   const reachX = wide ? 48 : 1;
   const reachY = wide ? 24 : 1;
@@ -176,7 +176,9 @@ function buildGrid(layout: Layout, occupied: ReadonlySet<number>, wide: boolean,
         // The projection has the cages near its frame from the start. A phone has only
         // its own until the fill, and every other cage comes in with its fish.
         const line = wide ? (needed <= RESTING_REACH ? -1e3 : fish) : slot >= 0 && slot === own ? -1e3 : fish;
-        cells.push({ front: [x, y, z], quiet, fish, line, seated: occupied.has(slot), slot });
+        // After the dive the projection's resting cages appear one by one (front first), in the deep water.
+        const build = wide && line < 0 ? layer * 0.55 + h * 3.8 : 0;
+        cells.push({ front: [x, y, z], quiet, fish, line, build, seated: occupied.has(slot), slot });
       }
     }
   }
@@ -188,6 +190,7 @@ function buildGrid(layout: Layout, occupied: ReadonlySet<number>, wide: boolean,
   const positions: number[] = [];
   const colors: number[] = [];
   const lineDelays: number[] = [];
+  const builds: number[] = [];
   const cuts: number[] = [];
   const quietFront = new Color("#60646b");
   const quietDepth = new Color("#49566e");
@@ -200,6 +203,7 @@ function buildGrid(layout: Layout, occupied: ReadonlySet<number>, wide: boolean,
         positions.push(...p);
         colors.push(color.r, color.g, color.b);
         lineDelays.push(line);
+        builds.push(cell.build);
         cuts.push(isFrame && cell === escape ? 1 : 0);
       }
     }
@@ -209,6 +213,7 @@ function buildGrid(layout: Layout, occupied: ReadonlySet<number>, wide: boolean,
   lines.setAttribute("color", new Float32BufferAttribute(colors, 3));
   lines.setAttribute("delay", new Float32BufferAttribute(lineDelays, 1));
   lines.setAttribute("cut", new Float32BufferAttribute(cuts, 1));
+  lines.setAttribute("build", new Float32BufferAttribute(builds, 1));
   const empty = cells.filter((cell) => !cell.seated);
   return {
     lines,
@@ -216,6 +221,8 @@ function buildGrid(layout: Layout, occupied: ReadonlySet<number>, wide: boolean,
     delays: empty.map((cell) => cell.fish),
     /** Which placeholder (index into centers) breaks out in the wake, and its slot. */
     escape: escape ? { index: empty.indexOf(escape), slot: escape.slot } : null,
+    /** When each front slot's cage appears after the dive (seconds), for the visitor cells drawn on their own. */
+    slotBuild: new Map(cells.filter((cell) => cell.slot >= 0 && cell.quiet).map((cell) => [cell.slot, cell.build])),
   };
 }
 
@@ -226,7 +233,7 @@ function buildGrid(layout: Layout, occupied: ReadonlySet<number>, wide: boolean,
  * `leaving`: only the cubes and the fading bettas, on a clear background, so
  * the open tank shows through while the grid fades away.
  */
-export function GridTank({ players, layout, fillStart = null, full = false, pov, outside, leaving = false, reactions = [], handoff, looks, shake, escapeFrom = null }: {
+export function GridTank({ players, layout, fillStart = null, full = false, pov, outside, leaving = false, reactions = [], handoff, looks, shake, escapeFrom = null, buildStart = null }: {
   players: GridPlayer[];
   layout: Layout;
   fillStart?: number | null;
@@ -243,6 +250,8 @@ export function GridTank({ players, layout, fillStart = null, full = false, pov,
   shake?: () => number;
   /** Projection: local epoch ms the placeholder's breakout began (0 = long done), or null. */
   escapeFrom?: number | null;
+  /** Projection, after the dive: local epoch ms the cages start to appear one by one (null = all there). */
+  buildStart?: number | null;
 }) {
   const wide = !pov;
   const occupiedKey = players.map((p) => p.slot).sort((a, b) => a - b).join(",");
@@ -257,6 +266,9 @@ export function GridTank({ players, layout, fillStart = null, full = false, pov,
     const { fillStart: start, full: done } = clock.current;
     return done ? 1e6 : start === null ? -1 : (Date.now() - start) / 1000;
   }, []);
+  const buildAt = useRef(buildStart);
+  buildAt.current = buildStart;
+  const built = useMemo(() => () => (buildAt.current === null ? 1e6 : (Date.now() - buildAt.current) / 1000), []);
 
   const { slots, side } = layout;
   const me = pov?.id ?? outside?.id;
@@ -299,7 +311,7 @@ export function GridTank({ players, layout, fillStart = null, full = false, pov,
         {outside && <OutsideCamera slot={slots[outside.slot]} side={side} />}
         {!pov && !outside && <ProjectionCamera elapsed={elapsed} pullBack={!full} side={side} shake={shake} />}
         <fog attach="fog" args={[FOG, fogNear, endOfGrid]} />
-        <LatticeLines geometry={grid.lines} elapsed={elapsed} cut={cut} />
+        <LatticeLines geometry={grid.lines} elapsed={elapsed} cut={cut} built={built} />
       </>
     )}>
       <GridFillerFish centers={grid.centers} delays={grid.delays} elapsed={elapsed} size={side * 0.39} hidden={hidden} />
@@ -307,9 +319,10 @@ export function GridTank({ players, layout, fillStart = null, full = false, pov,
         const { x, y } = slots[player.slot];
         return (
           <VisitorCell key={player.id} player={player} x={x} y={y} side={side}
+            appearAt={buildStart === null ? undefined : buildStart + (grid.slotBuild.get(player.slot) ?? 0) * 1000}
             reactions={reactions.filter(({ playerId }) => playerId === player.id)}
             inside={pov?.id === player.id && inside ? pov.effort : undefined}
-            cracked={outside?.slot === player.slot ? player.effort ?? 0 : undefined}
+            cracked={outside?.slot === player.slot || wide ? player.effort ?? 0 : undefined}
             look={looks && !player.broken && !leaving ? () => looks.get(player.id) : undefined}
             empty={leaving} />
         );
@@ -330,7 +343,7 @@ export function GridTank({ players, layout, fillStart = null, full = false, pov,
  * cracks on the front glass it is looking through. `cracked`: the camera is in
  * front of this cell, so draw its cracks on the glass from outside too.
  */
-function VisitorCell({ player, x, y, side, reactions, inside, cracked, look, empty = false }: {
+function VisitorCell({ player, x, y, side, reactions, inside, cracked, look, empty = false, appearAt }: {
   player: GridPlayer;
   x: number;
   y: number;
@@ -342,6 +355,8 @@ function VisitorCell({ player, x, y, side, reactions, inside, cracked, look, emp
   look?: () => Look | undefined;
   /** The walls are down: just the cube's lines, and the betta fading quickly as the open tank's copy takes over. */
   empty?: boolean;
+  /** After the dive: the cell (and its fry) appears at this local epoch ms, with its cage. */
+  appearAt?: number;
 }) {
   // Lines are drawn around the cube's centre, so their points stay the same objects across renders.
   const { center, frame, interior } = useMemo(() => {
@@ -361,7 +376,13 @@ function VisitorCell({ player, x, y, side, reactions, inside, cracked, look, emp
   const kick = useRef<{ prev?: Look; x: number; y: number; vx: number; vy: number }>({ x: 0, y: 0, vx: 0, vy: 0 });
   useFrame((_, delta) => {
     const object = group.current;
-    if (!object || !look) return;
+    if (!object) return;
+    if (appearAt !== undefined) {
+      const t = (Date.now() - appearAt) / 1000;
+      object.visible = t >= 0;
+      object.scale.setScalar(t >= 0 && t < 0.6 ? 0.9 + 0.1 * Math.sin((t / 0.6) * Math.PI / 2) : 1);
+    }
+    if (!look) return;
     const k = kick.current;
     const dt = Math.min(delta, 0.05);
     const now = look();
@@ -380,7 +401,7 @@ function VisitorCell({ player, x, y, side, reactions, inside, cracked, look, emp
     object.rotation.z = (k.x / side) * 0.6;
   });
   return (
-    <group ref={group} position={center}>
+    <group ref={group} position={center} visible={appearAt === undefined || Date.now() >= appearAt}>
       <Line points={interior} segments color="#97a9c8" lineWidth={1.15} fog toneMapped={false}
         transparent={broken} opacity={broken ? 0.45 : 1} />
       {/* A broken cell has lost its front glass. */}
@@ -704,7 +725,9 @@ function PovCamera({ center, side, look, enterAt }: {
 const linesVertex = /* glsl */ `
   attribute float delay;
   attribute float cut;
+  attribute float build;
   uniform float elapsed;
+  uniform float built;
   uniform float fadeTime;
   uniform float cutOpacity;
   varying vec3 vColor;
@@ -712,7 +735,7 @@ const linesVertex = /* glsl */ `
   varying float vDepth;
   void main() {
     vColor = color;
-    vAlpha = clamp((elapsed - delay) / fadeTime, 0., 1.) * mix(1., cutOpacity, cut);
+    vAlpha = clamp((elapsed - delay) / fadeTime, 0., 1.) * mix(1., cutOpacity, cut) * clamp((built - build) / .9, 0., 1.);
     vec4 mv = modelViewMatrix * vec4(position, 1.);
     vDepth = -mv.z;
     gl_Position = projectionMatrix * mv;
@@ -734,7 +757,7 @@ const linesFragment = /* glsl */ `
 `;
 
 /** The cages' edges: the near ones always, the far ones as the fill reaches them. */
-function LatticeLines({ geometry, elapsed, cut }: { geometry: BufferGeometry; elapsed: () => number; cut?: () => number }) {
+function LatticeLines({ geometry, elapsed, cut, built }: { geometry: BufferGeometry; elapsed: () => number; cut?: () => number; built: () => number }) {
   const scene = useThree((state) => state.scene);
   const material = useMemo(() => new ShaderMaterial({
     vertexShader: linesVertex,
@@ -744,6 +767,7 @@ function LatticeLines({ geometry, elapsed, cut }: { geometry: BufferGeometry; el
     depthWrite: false,
     uniforms: {
       elapsed: { value: -1 },
+      built: { value: 1e6 },
       fadeTime: { value: FADE_S },
       cutOpacity: { value: 1 },
       fogColor: { value: new Color(FOG) },
@@ -754,6 +778,7 @@ function LatticeLines({ geometry, elapsed, cut }: { geometry: BufferGeometry; el
   useEffect(() => () => material.dispose(), [material]);
   useFrame(() => {
     material.uniforms.elapsed.value = elapsed();
+    material.uniforms.built.value = built();
     material.uniforms.cutOpacity.value = cut?.() ?? 1;
     if (scene.fog instanceof Fog) {
       material.uniforms.fogNear.value = scene.fog.near;

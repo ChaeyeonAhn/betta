@@ -13,7 +13,7 @@ import { FakeFeed } from "./modes/FakeFeed";
 import { LookAround } from "./LookAround";
 import { Cell } from "./Cell";
 import { Helper } from "./Helper";
-import { WakeModal } from "./WakeModal";
+import { MODAL_HOLD_MS, WakeModal } from "./WakeModal";
 import { Subtitle } from "@/app/screen/scenes/Subtitle";
 import styles from "./phone.module.css";
 
@@ -37,11 +37,12 @@ export function Phone({ room, socketUrl }: { room: string; socketUrl: string | n
   );
   const sendSteer = useCallback((steer: Steer) => socket.current?.emit("steer", steer), [socket]);
   const cardDue = useAfter(me?.openUntil ?? null);
-  // The wake's question comes once the projection has typed its last line, and stays until tapped (once a round).
-  const [answered, setAnswered] = useState<string | null>(null);
+  // The wake's question comes once the projection has typed its last line. A tap
+  // doesn't close it: it must be read, so it goes by itself MODAL_HOLD_MS after it is typed.
   const goAt = state?.stage === "grid" && state.wake?.beat === "go" ? state.wake.at - clockOffset : null;
   const askedAt = goAt === null ? null : goAt + wakeTypedAfter(WAKE_TEXT.go) + QUESTION_AFTER_MS;
   const asked = useAfter(askedAt);
+  const answered = useAfter(askedAt === null ? null : askedAt + wakeTypedAfter(WAKE_TEXT.question) + MODAL_HOLD_MS);
   // As the feed ends: "you're all caught up!", then dark, then the betta shows here and on the projection at once.
   const revealAt = me?.revealAt == null ? null : me.revealAt - clockOffset;
   const darkened = useAfter(revealAt === null ? null : revealAt - DARK_MS);
@@ -99,15 +100,9 @@ export function Phone({ room, socketUrl }: { room: string; socketUrl: string | n
       crack(0.3 + 0.6 * Math.min(1, me.effort / TAPS_PER_PLAYER));
     };
     const beat = state.wake?.beat;
-    // The glass waits for the wake: until the question has been answered.
-    const locked = !!state.wake && (beat !== "go" || answered !== state.roundId);
-    const modal = beat === "go" && asked && answered !== state.roundId
-        ? <WakeModal kind="question" from={askedAt ?? 0} onTap={() => {
-            setAnswered(state.roundId);
-            push();
-            navigator.vibrate?.(8);
-          }} />
-        : null;
+    // The glass waits for the wake: until the question has gone.
+    const locked = !!state.wake && (beat !== "go" || !answered);
+    const modal = beat === "go" && asked && !answered ? <WakeModal kind="question" from={askedAt ?? 0} /> : null;
     // Out of the cell (or never had one): help break the others'.
     const view = me.broken || me.slot === null
       ? <Helper state={state} me={me} clockOffset={clockOffset} onPush={locked ? () => {} : push}

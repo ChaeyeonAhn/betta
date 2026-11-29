@@ -124,10 +124,11 @@ export const REVEAL_GLOW_MS = 12_000;
 export const REVEAL_HOLD_MS = 13_000;
 
 /**
- * Input stage: the projection shows the grid of fry while the phones stay black
- * for CALL_MS; then each phone rings like a notification and asks for a name.
+ * Input stage: the projection dives in, the cages appear one by one with their
+ * fry, and the grid holds; the phones stay black for CALL_MS, then each rings
+ * like a notification and asks for a name.
  */
-export const CALL_MS = 10_000;
+export const CALL_MS = 20_000;
 
 export type SessionState = {
   roundId: string;

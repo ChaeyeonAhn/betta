@@ -47,8 +47,9 @@
   animation: revealLattice var(--dive-time) linear both;
 }
 
+/* Underwater by about 60%; from 80% the dive's water clears into the grid's, still empty, where the cages then appear (DIVE_REVEAL_MS). */
 @keyframes revealLattice {
-  0%, 76% { opacity: 1; }
+  0%, 80% { opacity: 1; }
   100% { opacity: 0; }
 }
 
