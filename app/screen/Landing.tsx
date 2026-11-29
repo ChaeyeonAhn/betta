@@ -1,6 +1,6 @@
 import styles from "./Landing.module.css";
 
-export function Landing({ diving, onDiveEnd, joined }: { diving: boolean; onDiveEnd: () => void; joined: number }) {
+export function Landing({ diving, onDiveEnd }: { diving: boolean; onDiveEnd: () => void }) {
   return (
     <section
       className={styles.landing}
@@ -13,10 +13,10 @@ export function Landing({ diving, onDiveEnd, joined }: { diving: boolean; onDive
       <div className={styles.air} aria-hidden />
       <div className={styles.invitation}>
         <h1>Scan to dive into the Betta Project</h1>
+        <p className={styles.line}>Find your social media self.</p>
         <div className={styles.qrCard}>
           <img src="/qr-code.svg" alt="QR code to join Betta on your phone" width={66} height={66} />
         </div>
-        <p className={styles.joined} aria-label={`${joined} joined`}>{joined}</p>
       </div>
     </section>
   );

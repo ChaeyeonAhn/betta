@@ -167,7 +167,7 @@ export function BettaCard({ genome, playerId, name, stats }: {
           <dl className={styles.meanings}>
             {AXES.map((axis) => (
               <div key={axis}>
-                <dt>{axis}</dt>
+                <dt>{axis.toUpperCase()}</dt>
                 <dd>{AXIS_MEANING[axis]}</dd>
               </div>
             ))}

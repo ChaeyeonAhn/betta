@@ -82,16 +82,20 @@ export function followCounts(genome: Genome, stats: BettaStats, seed: string) {
   return { followers, following };
 }
 
+/**
+ * Bios as someone like that would write their own, not a description of them:
+ * the line a person with that trait, leaning that way, puts on their profile.
+ */
 const BIOS: Record<Axis, [high: string, low: string]> = {
-  warmth: ["always answers. usually first.", "reads everything. replies to nothing."],
-  guard: ["dms closed. no strangers.", "accepts every request. hi :)"],
-  visibility: ["main character, small tank.", "lurker. you won't see me post."],
-  comparison: ["saving everyone's best day.", "doesn't check what others are up to."],
-  contact: ["met half the tank already.", "keeps to its own corner."],
-  drive: ["broke the glass and kept going.", "the grid was fine, honestly."],
+  warmth: ["text me. i always text back.", "seen at 2:14am."],
+  guard: ["close friends only.", "say hi, i don't bite :)"],
+  visibility: ["main character. you're welcome.", "here to watch, not to be watched."],
+  comparison: ["everyone's life looks better than mine.", "mostly offline. happy that way."],
+  contact: ["plans every night this week.", "do not disturb."],
+  drive: ["if it's a wall, i'll break it.", "comfy here. don't wake me."],
 };
 
-/** One line for the profile: the betta's most marked trait, whichever way it leans. */
+/** One line for the profile, in the betta's own voice: its most marked trait, whichever way it leans. */
 export function bio(axes: Record<Axis, number>) {
   const [axis, value] = (Object.entries(axes) as [Axis, number][])
     .sort((a, b) => Math.abs(b[1] - 0.5) - Math.abs(a[1] - 0.5))[0];

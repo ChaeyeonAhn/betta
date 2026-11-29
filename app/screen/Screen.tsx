@@ -192,7 +192,7 @@ export function Screen({ room, adminKey, socketUrl }: Props) {
             "--entry-duration": `${WATER_ENTRY_MS}ms`,
             "--entry-reduced-duration": `${WATER_ENTRY_REDUCED_MS}ms`,
           } as React.CSSProperties}>
-            <Landing diving={diving} onDiveEnd={onDiveEnd} joined={players.length} />
+            <Landing diving={diving} onDiveEnd={onDiveEnd} />
             <div className={styles.ocean}>
               <WaterBackdrop entry={entry} floaters={floaters} />
             </div>

@@ -1,8 +1,9 @@
 "use client";
 
 // A fry growing up (protocol GROW_MS), kept simple: from `from`, a few of the
-// icons its visitor's feed gave (wake.ts growIcons) fade in on a plain circle
-// around it, turn slowly, then shrink into the middle in one slow move, and it
+// icons its visitor's feed gave (wake.ts growIcons) fade in on a level circle
+// around it, turning slowly about the fish's vertical axis (passing in front
+// of it and behind, like a carousel), then shrink into the middle in one slow move, and it
 // becomes the adult (GridTank shows the genome at that moment). Drawn in the
 // cell's group, so the phone (close up) and the projection (small) see the same.
 
@@ -49,11 +50,11 @@ function OrbitIcon({ kind, phase, from, side }: { kind: ReactionKind; phase: num
     const t = (Date.now() - from) / 1000;
     object.visible = t >= 0 && t < GROW_S;
     if (!object.visible) return;
-    // One plain circle, facing the glass, at one slow speed.
+    // One level circle about the fish's vertical axis, at one slow speed.
     const angle = phase + Math.PI * 2 * TURN * t;
     const shrink = ease(Math.min(1, Math.max(0, (t - SHRINK_S) / (GROW_S - SHRINK_S))));
     const radius = side * RADIUS * (1 - shrink);
-    object.position.set(Math.cos(angle) * radius, Math.sin(angle) * radius, side * 0.05);
+    object.position.set(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
     const width = side * ICON * (1 - shrink);
     object.scale.set(width, width / iconAspect(kind), 1);
     object.material.opacity = Math.min(1, t / FADE_IN_S);

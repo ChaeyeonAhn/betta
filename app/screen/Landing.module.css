@@ -50,15 +50,16 @@
 }
 
 .qrCard {
-  margin-top: 28px;
+  margin-top: 26px;
   padding: 8px;
   background: #fff;
 }
 
-.joined {
-  margin: 14px 0 0;
-  font: 900 28px / 1 var(--font-sans);
-  font-variant-numeric: tabular-nums;
+/* One line under the title: what the visitor will find. */
+.line {
+  margin: 16px 0 0;
+  font: 500 24px / 1.2 var(--font-sans);
+  letter-spacing: -.01em;
 }
 
 .qrCard img {

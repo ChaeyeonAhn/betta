@@ -26,7 +26,7 @@ export const CARD = {
   fish: { x: 350, y: 527, w: 380, h: 266 },
 };
 
-export const CARD_FOOTER = "betta project";
+export const CARD_FOOTER = "BETTA PROJECT";
 /** The betta's size in its 720 × 504 render (BettaModel units, 182 tall view). */
 export const CARD_FISH_SIZE = 112 * 0.8;
 const MONO = 'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace';
@@ -109,9 +109,11 @@ export async function composeProfile({ fish, genome, stats, name, seed, date }: 
   const { followers, following } = followCounts(genome, stats, seed);
   const columns = 3;
   const rows = 2;
-  const counts: [string, string][] = [[String(columns * rows + stats.posted), "posts"], [compact(followers), "followers"], [compact(following), "following"]];
-  const left = avatar.x + avatar.r + 40;
-  const span = (W - margin - left) / counts.length;
+  const counts: [string, string][] = [[String(columns * rows + stats.posted), "POSTS"], [compact(followers), "FOLLOWERS"], [compact(following), "FOLLOWING"]];
+  // Close together, centred in the space right of the avatar.
+  const room = { from: avatar.x + avatar.r + 40, to: W - margin };
+  const span = 186;
+  const left = (room.from + room.to) / 2 - (span * counts.length) / 2;
   counts.forEach(([value, label], i) => {
     const cx = left + span * (i + 0.5);
     ctx.textAlign = "center";
@@ -124,7 +126,7 @@ export async function composeProfile({ fish, genome, stats, name, seed, date }: 
   // The visitor's name and the one line.
   ctx.textAlign = "left";
   font(ctx, 28, 700);
-  ctx.fillText(name, margin, 430);
+  ctx.fillText(name.toLowerCase(), margin, 430);
   font(ctx, 24);
   ctx.fillText(bio(socialAxes(stats)), margin, 472);
 
@@ -216,7 +218,7 @@ export async function composeSocial({ fish, stats, date }: CardInput, withFish: 
     font(ctx, 46, 700);
     ctx.fillText(String(Math.round(axes[axis] * 100)), x + dx, y + up);
     font(ctx, 22);
-    ctx.fillText(axis, x + dx, y + up + 32);
+    ctx.fillText(axis.toUpperCase(), x + dx, y + up + 44);
   });
 
   footer(ctx, date);
