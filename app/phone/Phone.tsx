@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useBetta } from "@/hooks/useBetta";
 import { getPlayerId, shortTag } from "@/lib/playerId";
-import { DARK_MS, WAKE_TEXT, wakeTypedAfter, type ClientToServer, type Hello, type Steer } from "@/lib/protocol";
+import { CALL_MS, DARK_MS, TAPS_PER_PLAYER, WAKE_TEXT, wakeTypedAfter, type ClientToServer, type Hello, type Steer } from "@/lib/protocol";
 import { WaterBackdrop } from "@/app/_components/PaintedWater";
 import { unlockAudio } from "@/app/_components/sound";
+import { crack, shatter } from "@/app/_components/chimes";
 import { BettaCard } from "./card/BettaCard";
 import { TiltConsole } from "./controls/TiltConsole";
 import { FakeFeed } from "./modes/FakeFeed";
@@ -38,11 +39,24 @@ export function Phone({ room, socketUrl }: { room: string; socketUrl: string | n
   // The wake's question comes once the projection has typed its last line, and stays until tapped (once a round).
   const [answered, setAnswered] = useState<string | null>(null);
   const goAt = state?.stage === "grid" && state.wake?.beat === "go" ? state.wake.at - clockOffset : null;
-  const asked = useAfter(goAt === null ? null : goAt + wakeTypedAfter(WAKE_TEXT.go) + QUESTION_AFTER_MS);
+  const askedAt = goAt === null ? null : goAt + wakeTypedAfter(WAKE_TEXT.go) + QUESTION_AFTER_MS;
+  const asked = useAfter(askedAt);
   // As the feed ends: "you're all caught up!", then dark, then the betta shows here and on the projection at once.
   const revealAt = me?.revealAt == null ? null : me.revealAt - clockOffset;
   const darkened = useAfter(revealAt === null ? null : revealAt - DARK_MS);
   const revealed = useAfter(revealAt);
+  // The input stage opens on the projection: the phones stay black for CALL_MS, then ring.
+  const calledAt = state?.stage === "input" ? state.stageAt - clockOffset + CALL_MS : null;
+  const called = useAfter(calledAt) || state?.stage !== "input";
+  // My glass giving way, from my taps or a helper's.
+  const broken = useRef(me?.broken);
+  useEffect(() => {
+    if (me?.broken && broken.current === false) {
+      shatter();
+      navigator.vibrate?.([30, 40, 60]);
+    }
+    broken.current = me?.broken;
+  }, [me?.broken]);
 
   if (rejected) return <Centered>{rejected}</Centered>;
   if (!me || !state) return <Centered dim>Connecting to the tank…</Centered>;
@@ -66,6 +80,7 @@ export function Phone({ room, socketUrl }: { room: string; socketUrl: string | n
         storageKey={`betta-feed:${state.room}:${me.id}`}
         roundId={state.roundId}
         startedAt={me.feedStartedAt}
+        called={called}
         clockOffset={clockOffset}
         done={me.done}
         connected={connected}
@@ -77,12 +92,16 @@ export function Phone({ room, socketUrl }: { room: string; socketUrl: string | n
   if (!connected) return <Centered dim>Connecting to the tank…</Centered>;
 
   if (state.stage === "grid" && me.genome) {
-    const push = () => socket.current?.emit("effort", { amount: 1 });
+    // Each tap cracks the glass, louder as it goes.
+    const push = () => {
+      socket.current?.emit("effort", { amount: 1 });
+      crack(0.3 + 0.6 * Math.min(1, me.effort / TAPS_PER_PLAYER));
+    };
     const beat = state.wake?.beat;
     // The glass waits for the wake: until the question has been answered.
     const locked = !!state.wake && (beat !== "go" || answered !== state.roundId);
     const modal = beat === "go" && asked && answered !== state.roundId
-        ? <WakeModal kind="question" onTap={() => {
+        ? <WakeModal kind="question" from={askedAt ?? 0} onTap={() => {
             setAnswered(state.roundId);
             push();
             navigator.vibrate?.(8);

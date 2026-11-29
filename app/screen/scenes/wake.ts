@@ -6,8 +6,16 @@ import { useEffect, useMemo, useState } from "react";
 import { WAKE_BEAT_MS, type PlayerView, type Wake } from "@/lib/protocol";
 
 /** In the `enter` beat the phone's camera waits outside a moment, then swims in over ENTER_MS. */
-export const ENTER_DELAY_MS = 1500;
+export const ENTER_DELAY_MS = 2500;
 export const ENTER_MS = (WAKE_BEAT_MS.enter ?? 6000) - ENTER_DELAY_MS;
+
+/**
+ * The placeholder's breakout, ms into the `escape` beat: a crack at each of
+ * these (cracks.ts draws one more line each), a still moment, then the glass
+ * gives way at ESCAPE_BREAK_MS and the fish is out.
+ */
+export const ESCAPE_CRACKS_MS = [1200, 2600, 3700, 4600, 5300, 5900];
+export const ESCAPE_BREAK_MS = 7200;
 
 function hash01(text: string) {
   let h = 2166136261;

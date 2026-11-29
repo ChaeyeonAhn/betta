@@ -3,14 +3,21 @@
 // The phone stepping aside for the projection, in words or in black.
 //   caught    as the feed ends: "you're all caught up!", a modal that can't be closed
 //   dark      then black, while the projection gets ready to show the betta
-//   question  the grid's wake: "why not break it?" until the visitor taps it
+//   surf      after the name: "surf through the app!", until tapped
+//   question  the grid's wake: "why not break it?", typed in its box, until the visitor taps it
 // Words only explain; an action's icon comes when it is due (Cell's hint).
 
+import { Subtitle } from "@/app/screen/scenes/Subtitle";
 import { WAKE_TEXT } from "@/lib/protocol";
 import styles from "./WakeModal.module.css";
 
-export function WakeModal({ kind, onTap }: { kind: "caught" | "dark" | "question"; onTap?: () => void }) {
-  const label = kind === "caught" ? WAKE_TEXT.caught : kind === "question" ? WAKE_TEXT.question : undefined;
+export function WakeModal({ kind, onTap, from = 0 }: {
+  kind: "caught" | "dark" | "surf" | "question";
+  onTap?: () => void;
+  /** question: local epoch ms it was asked, for its typing. */
+  from?: number;
+}) {
+  const label = kind === "dark" ? undefined : WAKE_TEXT[kind];
   return (
     <div className={styles.root} data-kind={kind} role="dialog" aria-modal aria-label={label ?? "wait"} onPointerUp={onTap}>
       {kind === "caught" && (
@@ -23,11 +30,12 @@ export function WakeModal({ kind, onTap }: { kind: "caught" | "dark" | "question
           <p className={styles.text}>{WAKE_TEXT.caught}</p>
         </div>
       )}
-      {kind === "question" && (
+      {kind === "surf" && (
         <div className={styles.card}>
-          <p className={styles.text}>{WAKE_TEXT.question}</p>
+          <p className={styles.text}>{WAKE_TEXT.surf}</p>
         </div>
       )}
+      {kind === "question" && <Subtitle text={WAKE_TEXT.question} from={from} place="center" ring={false} />}
     </div>
   );
 }

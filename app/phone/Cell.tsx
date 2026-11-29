@@ -4,7 +4,9 @@
 //
 // Until the grid's `enter` beat the camera waits outside, facing the cell: the
 // betta shows there at `revealAt` (a grey fry before), the very moment the
-// projection shows it, both in the visitor's neon colour. In `enter` the
+// projection shows it, both in the visitor's neon colour. Until the room's fill
+// (born) it is the only cell there; the neighbours and the placeholders come
+// in with the fill, at the same moments as on the projection. In `enter` the
 // camera swims in and turns to face the room; from then on the phone is the
 // betta, inside its cell, and the visitor turns the phone (or drags) to look
 // around at the cells beside, above and behind, the projection's own grid.
@@ -14,14 +16,15 @@
 // breaks, the phone becomes the Helper.
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { crack } from "@/app/_components/chimes";
 import { Hint } from "@/app/_components/Hint";
 import { WaterBackdrop } from "@/app/_components/PaintedWater";
 import { BettaVisual } from "@/app/screen/scenes/BettaCanvas";
 import { createGridLayout } from "@/app/screen/scenes/gridLayout";
 import { GridTank } from "@/app/screen/scenes/GridTank";
+import { Subtitle } from "@/app/screen/scenes/Subtitle";
 import { ENTER_DELAY_MS, ENTER_MS, escapeFrom, neonColor, useRevealed } from "@/app/screen/scenes/wake";
-import { REVEAL_GLOW_MS, TAPS_PER_PLAYER, WAKE_TEXT, type Look, type PlayerView, type SessionState } from "@/lib/protocol";
+import { REVEAL_GLOW_MS, TAPS_PER_PLAYER, WAKE_TEXT, wakeTypedAfter, type Look, type PlayerView, type SessionState } from "@/lib/protocol";
+import { crack } from "@/app/_components/chimes";
 import styles from "./Cell.module.css";
 import { useDeviceLook } from "./useDeviceLook";
 import { useTurnBubbles } from "./useTurnBubbles";
@@ -29,6 +32,8 @@ import { useTurnBubbles } from "./useTurnBubbles";
 /** How often the look goes to the server, and how far it has to move to be sent. */
 const LOOK_SEND_MS = 100;
 const LOOK_SEND_DEG = 0.5;
+/** "look around." stays this long once typed. */
+const LOOK_TEXT_HOLD_MS = 5000;
 
 export function Cell({ state, me, slot, clockOffset, locked, onPush, onLook }: {
   state: SessionState;
@@ -51,8 +56,11 @@ export function Cell({ state, me, slot, clockOffset, locked, onPush, onLook }: {
   const myColor = neonColor(state.roundId, slot);
   const glowFrom = me.revealAt === null ? Infinity : me.revealAt - clockOffset;
   const glow = { color: myColor, from: glowFrom, until: glowFrom + REVEAL_GLOW_MS };
+  // Mine alone until the fill; then everyone, and the placeholders on the fill's clock.
+  const alone = state.stage === "input";
+  const fillStart = state.stage === "born" && state.fillAt !== null ? state.fillAt - clockOffset : null;
   const bettas = state.players.flatMap((player) =>
-    player.slot !== null && player.slot < layout.slots.length
+    player.slot !== null && player.slot < layout.slots.length && (!alone || player.id === me.id)
       ? [{
           id: player.id, genome: revealed.has(player.id) ? player.genome : null, slot: player.slot,
           effort: player.effort, broken: player.broken, helping: player.helping,
@@ -121,13 +129,14 @@ export function Cell({ state, me, slot, clockOffset, locked, onPush, onLook }: {
         <GridTank
           players={bettas}
           layout={layout}
-          full
+          full={walls}
+          fillStart={fillStart}
           pov={{ slot, id: me.id, effort: me.effort, look, enterAt }}
           escapeFrom={escapeFrom(wake, clockOffset)}
         />
       </BettaVisual>
-      {revealed.has(me.id) && Date.now() < glow.until && <EdgeGlow key={glowFrom} from={glowFrom} color={myColor} />}
-      {beat === "look" && <p key={wakeAt} className={styles.say}>{WAKE_TEXT.look}</p>}
+      {beat === "look" && <Subtitle key={wakeAt} text={WAKE_TEXT.look} from={wakeAt}
+        hold={wakeTypedAfter(WAKE_TEXT.look) + LOOK_TEXT_HOLD_MS} place="low" ring={false} />}
       {hint && <Hint kind={hint} size={64} className={styles.hint} />}
       {tappable && (
         <div className={styles.gauge}>
@@ -135,18 +144,6 @@ export function Cell({ state, me, slot, clockOffset, locked, onPush, onLook }: {
         </div>
       )}
     </main>
-  );
-}
-
-/** The phone's edges in the visitor's neon colour, from `from` for REVEAL_GLOW_MS (joined late: partway through). */
-function EdgeGlow({ from, color }: { from: number; color: string }) {
-  const [delay] = useState(() => Math.min(0, from - Date.now()));
-  return (
-    <div className={styles.neon} style={{
-      "--neon": color,
-      animationDuration: `${REVEAL_GLOW_MS}ms`,
-      animationDelay: `${delay}ms`,
-    } as React.CSSProperties} />
   );
 }
 

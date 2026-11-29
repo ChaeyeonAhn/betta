@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { crack, preloadChimes, shatter } from "@/app/_components/chimes";
 import { audioContext, loadSound } from "@/app/_components/sound";
 import type { SessionState } from "@/lib/protocol";
-import { ESCAPE_CRACK_MS } from "./scenes/GridTank";
+import { ESCAPE_BREAK_MS, ESCAPE_CRACKS_MS } from "./scenes/wake";
 
 // Under the grid's wake (protocol WAKE_BEATS): a pressure drone that swells
 // as the room's glass cracks, a tick for each glass that cracks by itself, and
@@ -15,8 +15,6 @@ const PRESSURE = "/audio/ambient/03-pressure.mp3";
 /** The drone's level while the room looks around: from `base` up to `base + swell` at full pressure. */
 const PRESSURE_BASE = 0.12;
 const PRESSURE_SWELL = 0.4;
-/** Cracking ticks on the placeholder's glass before it gives way (ms into the escape beat). */
-const ESCAPE_TICKS = [220, 560, 860, 1110, 1320, 1480];
 /** A beat that started longer ago than this (a reloaded screen) doesn't replay its sounds. */
 const LATE_MS = 800;
 
@@ -82,8 +80,9 @@ export function useWakeAudio(state: SessionState | null, clockOffset: number) {
     const since = Date.now() - escapeAt;
     if (since > LATE_MS) return;
     const timers = [
-      ...ESCAPE_TICKS.map((at) => setTimeout(crack, at - since)),
-      setTimeout(shatter, ESCAPE_CRACK_MS - since),
+      // Each crack a little longer than the last, then the glass goes.
+      ...ESCAPE_CRACKS_MS.map((at, i) => setTimeout(() => crack(0.45 + i * 0.1), at - since)),
+      setTimeout(shatter, ESCAPE_BREAK_MS - since),
     ];
     return () => timers.forEach(clearTimeout);
   }, [escapeAt]);

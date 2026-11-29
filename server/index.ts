@@ -97,6 +97,7 @@ const session = {
   deadline: null as number | null,
   /** Player count the grid layout is built for; only grows during a round so cells keep their place. */
   gridSize: 0,
+  stageAt: Date.now(),
   fillAt: null as number | null,
   /** Grid stage: the wake-up beat before the glass can be tapped (protocol WAKE_BEATS). */
   wake: null as Omit<Wake, "pressure"> | null,
@@ -250,6 +251,7 @@ function phaseForStage(stage: Stage): Phase {
 
 function setStage(stage: Stage) {
   session.stage = stage;
+  session.stageAt = Date.now();
   session.deadline = null;
   session.fillAt = null;
   session.wake = null;
@@ -354,6 +356,7 @@ function snapshot(): SessionState {
       total: cells().reduce((sum, p) => sum + Math.min(TAPS_PER_PLAYER, p.effort), 0),
       threshold: cells().length * TAPS_PER_PLAYER,
     },
+    stageAt: session.stageAt,
     deadline: session.deadline,
     fillAt: session.fillAt,
     gridSize: Math.max(1, session.gridSize),

@@ -4,9 +4,10 @@
 // AudioContext from sound.ts, so the same gesture unlocks both):
 //
 //   chime    one typed letter of the subtitle: a soft, low bell through a low-pass, a lower, longer one to end the line
-//   crack    a hairline crack in a glass
-//   shatter  a glass giving way
+//   crack    a glass cracking: a sharp snap, a crackle and a glassy ring
+//   shatter  a glass giving way: a burst, a thump, then shards falling for a second and a half
 //   creak    a cell straining as its visitor looks around
+//   notify   a phone's notification, bright and unfiltered, to make the room look down
 //
 // Tone is loaded on first use, so it stays out of the server render and the first paint.
 
@@ -17,8 +18,12 @@ type Kit = {
   Tone: typeof ToneModule;
   bell: ToneModule.PolySynth;
   tick: ToneModule.MetalSynth;
+  snap: ToneModule.NoiseSynth;
+  ring: ToneModule.PolySynth;
   burst: ToneModule.NoiseSynth;
+  thump: ToneModule.MembraneSynth;
   strain: ToneModule.MonoSynth;
+  ping: ToneModule.PolySynth;
 };
 
 let kit: Promise<Kit> | null = null;
@@ -41,18 +46,37 @@ function load() {
     }).connect(muffle);
     bell.maxPolyphony = 32;
     const tick = new Tone.MetalSynth({
-      envelope: { attack: 0.001, decay: 0.07, release: 0.04 },
-      harmonicity: 5.1,
-      modulationIndex: 22,
-      resonance: 5200,
-      octaves: 1.1,
-      volume: -26,
+      envelope: { attack: 0.001, decay: 0.09, release: 0.05 },
+      harmonicity: 7.3,
+      modulationIndex: 30,
+      resonance: 7400,
+      octaves: 1.4,
+      volume: -20,
     }).connect(reverb);
+    // Glass: a short bright snap of noise, and the pane ringing high for a moment after.
+    const glass = new Tone.Filter({ type: "highpass", frequency: 2400, Q: 0.7 }).connect(reverb);
+    const snap = new Tone.NoiseSynth({
+      noise: { type: "white" },
+      envelope: { attack: 0.001, decay: 0.05, sustain: 0 },
+      volume: -12,
+    }).connect(glass);
+    const ring = new Tone.PolySynth(Tone.Synth, {
+      oscillator: { type: "triangle" },
+      envelope: { attack: 0.001, decay: 0.35, sustain: 0, release: 0.3 },
+      volume: -22,
+    }).connect(reverb);
+    ring.maxPolyphony = 48;
     const burst = new Tone.NoiseSynth({
       noise: { type: "white" },
-      envelope: { attack: 0.002, decay: 0.55, sustain: 0 },
-      volume: -24,
-    }).connect(new Tone.Filter(2600, "highpass").connect(reverb));
+      envelope: { attack: 0.002, decay: 0.9, sustain: 0 },
+      volume: -10,
+    }).connect(new Tone.Filter(1800, "highpass").connect(reverb));
+    const thump = new Tone.MembraneSynth({
+      pitchDecay: 0.06,
+      octaves: 4,
+      envelope: { attack: 0.001, decay: 0.45, sustain: 0, release: 0.2 },
+      volume: -14,
+    }).connect(reverb);
     const strain = new Tone.MonoSynth({
       oscillator: { type: "sawtooth" },
       filter: { type: "bandpass", Q: 9, rolloff: -24 },
@@ -60,7 +84,17 @@ function load() {
       filterEnvelope: { attack: 0.04, decay: 0.32, sustain: 0.3, baseFrequency: 240, octaves: 1.1 },
       volume: -32,
     }).connect(reverb);
-    return { Tone, bell, tick, burst, strain };
+    // The notification: a clean two-note bell, not through the muffle.
+    const ping = new Tone.PolySynth(Tone.FMSynth, {
+      harmonicity: 3.5,
+      modulationIndex: 2.2,
+      oscillator: { type: "sine" },
+      modulation: { type: "sine" },
+      envelope: { attack: 0.002, decay: 0.9, sustain: 0, release: 1.2 },
+      modulationEnvelope: { attack: 0.002, decay: 0.25, sustain: 0, release: 0.3 },
+      volume: -6,
+    }).connect(reverb);
+    return { Tone, bell, tick, snap, ring, burst, thump, strain, ping };
   });
   kit.catch(() => { kit = null; });
   return kit;
@@ -92,18 +126,41 @@ export function chime(index: number, last = false) {
   });
 }
 
-export function crack() {
-  play(({ tick }, now) => {
-    tick.triggerAttackRelease(380 + Math.random() * 160, 0.05, now, 0.8);
+/** A glass cracking. `strength` 0–1: a hairline (a tap) up to a long split. */
+export function crack(strength = 0.6) {
+  play(({ tick, snap, ring }, now) => {
+    snap.triggerAttackRelease(0.03 + strength * 0.05, now, 0.6 + strength * 0.4);
+    // The crack runs: a few clicks close together, quieter as it goes.
+    const clicks = 2 + Math.round(strength * 4);
+    for (let i = 0; i < clicks; i++) {
+      tick.triggerAttackRelease(900 + Math.random() * 900, 0.04, now + i * (0.018 + Math.random() * 0.02), 1 - i / (clicks + 1));
+    }
+    ring.triggerAttackRelease(2600 + Math.random() * 2200, 0.3, now + 0.01, 0.25 + strength * 0.35);
   });
 }
 
+/** A glass giving way: the burst and the thump, then the shards falling. */
 export function shatter() {
-  play(({ tick, burst }, now) => {
-    burst.triggerAttackRelease(0.5, now, 0.9);
-    for (let i = 0; i < 6; i++) {
-      tick.triggerAttackRelease(420 + Math.random() * 380, 0.04, now + i * 0.045 + Math.random() * 0.02, 1 - i * 0.12);
+  play(({ snap, burst, thump, tick, ring }, now) => {
+    snap.triggerAttackRelease(0.08, now, 1);
+    burst.triggerAttackRelease(0.9, now, 1);
+    thump.triggerAttackRelease(70, 0.4, now, 0.8);
+    for (let i = 0; i < 8; i++) {
+      tick.triggerAttackRelease(700 + Math.random() * 1400, 0.04, now + i * 0.03 + Math.random() * 0.02, 1 - i * 0.1);
     }
+    // Shards: thick at first, thinning out as they land.
+    for (let i = 0; i < 26; i++) {
+      const at = now + 0.08 + 1.5 * Math.pow(i / 26, 1.8) + Math.random() * 0.05;
+      ring.triggerAttackRelease(2200 + Math.random() * 4200, 0.12 + Math.random() * 0.2, at, 0.5 - (i / 26) * 0.35);
+    }
+  });
+}
+
+/** A notification on the phone: two bright notes. */
+export function notify() {
+  play(({ ping }, now) => {
+    ping.triggerAttackRelease("E6", 0.5, now, 0.8);
+    ping.triggerAttackRelease("B6", 0.9, now + 0.13, 0.7);
   });
 }
 

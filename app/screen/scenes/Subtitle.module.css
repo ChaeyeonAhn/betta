@@ -2,12 +2,26 @@
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 14px;
   display: flex;
   justify-content: center;
+  padding: 0 16px;
   pointer-events: none;
   transition-property: opacity;
   transition-timing-function: ease-out;
+}
+
+.root[data-place="bottom"] {
+  bottom: 14px;
+}
+
+/* The phone, just above its hint. */
+.root[data-place="low"] {
+  bottom: calc(118px + env(safe-area-inset-bottom));
+}
+
+.root[data-place="center"] {
+  top: 50%;
+  translate: 0 -50%;
 }
 
 .root[data-gone="true"] {
@@ -17,25 +31,43 @@
 .line {
   position: relative;
   margin: 0;
-  color: rgb(255 255 255 / 88%);
   font: 400 15px / 1.3 var(--font-mono);
   letter-spacing: .02em;
   white-space: pre;
-  text-shadow: 0 0 6px #000, 0 0 2px #000;
 }
 
-.rest {
+.root:not([data-place="bottom"]) .line {
+  font-size: 14px;
+}
+
+.ghost,
+.box {
+  display: inline-block;
+  padding: 7px 11px;
+  border: 1px solid #fff;
+}
+
+.ghost {
   visibility: hidden;
 }
 
-/* A thin caret right after the last typed letter; it takes no width of its own. */
+/* Grows with the letters from the line's left edge. */
+.box {
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: #fff;
+  background: #000;
+}
+
+/* A thin caret right after the last typed letter. */
 .caret {
   display: inline-block;
   width: .55ch;
   height: .95em;
-  margin-right: -.55ch;
+  margin-left: .1ch;
   vertical-align: -.12em;
-  background: rgb(255 255 255 / 80%);
+  background: rgb(255 255 255 / 85%);
   animation: blink 1s steps(1) infinite;
 }
 

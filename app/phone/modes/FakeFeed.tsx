@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BANNER_MS, NOTICES, POSTS, feedPage, noticeSchedule, personalize, type CardAction, type Notice } from "@/lib/feed";
 import { FEED_MS, WAKE_TEXT, type ClientToServer, type FeedEvent } from "@/lib/protocol";
+import { notify, preloadChimes } from "@/app/_components/chimes";
 import { loadSound, playSound } from "@/app/_components/sound";
 import { WakeModal } from "../WakeModal";
 import styles from "./FakeFeed.module.css";
@@ -45,11 +46,13 @@ function readEvents(storageKey: string, roundId: string): FeedEvent[] {
   return [];
 }
 
-export function FakeFeed({ send, roundId, storageKey, startedAt, clockOffset, done, connected }: {
+export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, clockOffset, done, connected }: {
   send: Send;
   roundId: string;
   storageKey: string;
   startedAt: number | null;
+  /** The phone has rung: until then it stays black while the room looks at the projection. */
+  called?: boolean;
   clockOffset: number;
   done: boolean;
   connected: boolean;
@@ -64,6 +67,8 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, clockOffset, do
   const [over, setOver] = useState(false);
   const [startRequested, setStartRequested] = useState(false);
   const [name, setName] = useState(readName);
+  // The name is in: "surf through the app!", and the 45 seconds start when it is tapped away.
+  const [named, setNamed] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const scrollRef = useRef<HTMLElement>(null);
   const activeBanners = useRef(new Map<string, Banner>());
@@ -71,15 +76,22 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, clockOffset, do
   const tapX = useRef<number | null>(null);
   const deadline = startedAt === null ? null : startedAt + FEED_MS;
   const ownName = name.trim();
-  const start = () => {
+  const submitName = () => {
     if (!ownName) return;
     try {
       localStorage.setItem(NAME_KEY, ownName);
     } catch {
       // The name still works for this visit.
     }
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    setNamed(true);
+  };
+  const start = () => {
+    if (!connected) return;
+    pop();
     setStartRequested(true);
   };
+  const intro = startedAt === null && !done && !startRequested;
   const active = deadline !== null && !done && !over;
   const serverTime = useCallback(() => Date.now() + clockOffset, [clockOffset]);
 
@@ -124,7 +136,17 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, clockOffset, do
     const dialog = dialogRef.current;
     if (dialog && !dialog.open) dialog.showModal();
     if (startedAt !== null && startRequested && !done) scrollRef.current?.focus();
-  }, [startedAt, done, startRequested]);
+  }, [startedAt, done, startRequested, called, named]);
+
+  useEffect(preloadChimes, []);
+  // The phone rings like a notification, so the room looks down at it.
+  const rang = useRef(!intro || called);
+  useEffect(() => {
+    if (!called || rang.current) return;
+    rang.current = true;
+    notify();
+    navigator.vibrate?.([40, 80, 40]);
+  }, [called]);
 
   useEffect(() => {
     if (deadline === null || startedAt === null || done) return;
@@ -294,18 +316,20 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, clockOffset, do
         )}
       </section>
 
-      {startedAt === null && !done && (
+      {intro && !called && <WakeModal kind="dark" />}
+      {intro && called && named && <WakeModal kind="surf" onTap={start} />}
+      {intro && called && !named && (
         <dialog
           ref={dialogRef}
           className={styles.intro}
           aria-labelledby="feed-intro-title"
           onCancel={(event) => event.preventDefault()}
         >
-          <form onSubmit={(event) => { event.preventDefault(); start(); }}>
+          <form onSubmit={(event) => { event.preventDefault(); submitName(); }}>
             <label id="feed-intro-title" htmlFor="feed-name">{WAKE_TEXT.name}</label>
             <input id="feed-name" className={styles.name} value={name} maxLength={NAME_MAX} autoComplete="given-name"
               enterKeyHint="go" autoFocus onChange={(event) => setName(event.target.value)} />
-            <button type="submit" disabled={!connected || startRequested || !ownName}>ok</button>
+            <button type="submit" disabled={!ownName}>ok</button>
           </form>
         </dialog>
       )}

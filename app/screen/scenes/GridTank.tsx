@@ -46,7 +46,7 @@ import { GridFillerFish } from "./GridFillerFish";
 import { GridReaction, type GridReactionEvent } from "./GridReaction";
 import { GRID_CAMERA_DISTANCE, GRID_FISH, helperSpot, STAGE_H, STAGE_W, type createGridLayout, type GridHandoff } from "./gridLayout";
 import { swimmingPitch } from "./swimmingPitch";
-import { ENTER_MS } from "./wake";
+import { ENTER_MS, ESCAPE_BREAK_MS, ESCAPE_CRACKS_MS } from "./wake";
 
 type Point = [number, number, number];
 export type GridPlayer = {
@@ -84,7 +84,7 @@ const FADE_S = 1.6;
 /** The projection pulls back to this many times its distance while the placeholders fill. */
 const ZOOM_MAX = 2.2;
 const FILL_S = FILL_MS / 1000;
-const ZOOM_START_S = 1.5;
+const ZOOM_START_S = 4;
 /** The pull back ends as the last cubes start to fade in. */
 const ZOOM_S = FILL_S - FADE_S - ZOOM_START_S;
 const TAN_V = (STAGE_H / 2) / GRID_CAMERA_DISTANCE;
@@ -94,8 +94,6 @@ const RESTING_REACH = 1.25;
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
-/** The placeholder that breaks out in the wake: its glass cracks over this long, then gives way. */
-export const ESCAPE_CRACK_MS = 1600;
 /** Its cage's front edges go over this long once it breaks. */
 const ESCAPE_CUT_MS = 250;
 const ESCAPE_GENOME: Genome = { hue: 0, saturation: 0, finLength: 0.65, boundary: 0.5, sociability: 0.5 };
@@ -147,7 +145,7 @@ function cubeCenter([x, y, z]: Point, side: number): Point {
  * depends only on where it is, so a phone (which may build only the cells
  * near it, `wide` false) sees each one arrive at the same moment as the projection.
  */
-function buildGrid(layout: Layout, occupied: ReadonlySet<number>, wide: boolean) {
+function buildGrid(layout: Layout, occupied: ReadonlySet<number>, wide: boolean, own?: number) {
   const { slots, side, rows, columns, pitchX, pitchY } = layout;
   type Cell = { front: Point; quiet: boolean; fish: number; line: number; seated: boolean; slot: number };
   const cells: Cell[] = [];
@@ -168,11 +166,13 @@ function buildGrid(layout: Layout, occupied: ReadonlySet<number>, wide: boolean)
           : -1;
         const h = hash01(column, row, layer);
         const fish = quiet
-          ? 0.2 + h * 1.6
+          ? 0.6 + h * 3.4
           : needed <= 1
-            ? 0.8 + layer * 0.3 + h * 1.8
-            : Math.min(FILL_S - FADE_S, timeForZoom(needed) - 0.3 + h * 0.9);
-        const line = !wide || needed <= RESTING_REACH ? -1e3 : fish;
+            ? 2.2 + layer * 0.7 + h * 3.2
+            : Math.min(FILL_S - FADE_S, timeForZoom(needed) - 0.3 + h * 1.6);
+        // The projection has the cages near its frame from the start. A phone has only
+        // its own until the fill, and every other cage comes in with its fish.
+        const line = wide ? (needed <= RESTING_REACH ? -1e3 : fish) : slot >= 0 && slot === own ? -1e3 : fish;
         cells.push({ front: [x, y, z], quiet, fish, line, seated: occupied.has(slot), slot });
       }
     }
@@ -244,8 +244,8 @@ export function GridTank({ players, layout, fillStart = null, full = false, pov,
   const wide = !pov;
   const occupiedKey = players.map((p) => p.slot).sort((a, b) => a - b).join(",");
   const grid = useMemo(
-    () => buildGrid(layout, new Set(occupiedKey ? occupiedKey.split(",").map(Number) : []), wide),
-    [layout, occupiedKey, wide],
+    () => buildGrid(layout, new Set(occupiedKey ? occupiedKey.split(",").map(Number) : []), wide, pov?.slot),
+    [layout, occupiedKey, wide, pov?.slot],
   );
   useEffect(() => () => grid.lines.dispose(), [grid]);
   const clock = useRef({ fillStart, full });
@@ -266,7 +266,7 @@ export function GridTank({ players, layout, fillStart = null, full = false, pov,
   escapeAt.current = escapeFrom;
   const sinceBreak = useMemo(() => () => {
     const from = escapeAt.current;
-    return from === null || !grid.escape ? -1 : Date.now() - from - ESCAPE_CRACK_MS;
+    return from === null || !grid.escape ? -1 : Date.now() - from - ESCAPE_BREAK_MS;
   }, [grid]);
   const hidden = useMemo(() => () => (sinceBreak() >= 0 ? grid.escape?.index ?? -1 : -1), [grid, sinceBreak]);
   const cut = useMemo(() => () => {
@@ -517,8 +517,8 @@ function FreeBetta({ player, genome, layout, leaving, handoff, gray = false }: {
 }
 
 /**
- * The wake's placeholder breaking out on its own: its glass cracks over
- * ESCAPE_CRACK_MS, then it is out (GridTank hides its instance and its cage's
+ * The wake's placeholder breaking out on its own: its glass cracks line by
+ * line (ESCAPE_CRACKS_MS), then at ESCAPE_BREAK_MS it is out (GridTank hides its instance and its cage's
  * front edges) and swims to the glass of the nearest visitor's cell.
  */
 function Escape({ from, slot, target, layout, leaving }: {
@@ -529,19 +529,24 @@ function Escape({ from, slot, target, layout, leaving }: {
   leaving: boolean;
 }) {
   const { slots, side } = layout;
-  const progress = () => Math.min(1, Math.max(0, (Date.now() - from) / ESCAPE_CRACK_MS));
-  const [cracked, setCracked] = useState(progress);
+  // How many cracks so far, and 1 + that once it has broken.
+  const progress = () => {
+    const t = Date.now() - from;
+    return t >= ESCAPE_BREAK_MS ? Infinity : ESCAPE_CRACKS_MS.filter((at) => t >= at).length;
+  };
+  const [cracks, setCracks] = useState(progress);
+  const out = cracks === Infinity;
   useEffect(() => {
-    if (cracked >= 1) return;
-    const timer = setInterval(() => setCracked(progress()), 80);
+    if (out) return;
+    const timer = setInterval(() => setCracks(progress()), 50);
     return () => clearInterval(timer);
     // progress() reads only `from`.
-  }, [from, cracked >= 1]);
+  }, [from, out]);
   const center = useMemo(() => cubeCenter(stagePoint(slots[slot].x, slots[slot].y), side), [slots, slot, side]);
-  if (cracked < 1) {
+  if (!out) {
     return (
       <group position={center}>
-        <FrontCracks id={ESCAPE_ID} effort={cracked * TAPS_PER_PLAYER} side={side} />
+        <FrontCracks id={ESCAPE_ID} effort={cracks * (TAPS_PER_PLAYER / ESCAPE_CRACKS_MS.length)} side={side} />
       </group>
     );
   }

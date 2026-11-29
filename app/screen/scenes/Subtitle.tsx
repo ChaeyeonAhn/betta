@@ -1,10 +1,12 @@
 "use client";
 
-// The wake's line (protocol WAKE_TEXT.go), the only words the projection shows.
-// Small, lowercase, at the bottom centre.
-// Typed one letter at a time, each with a small bell (chimes.ts), then held
-// and faded. `from` is the local epoch ms the line's beat began, so a reloaded
-// screen picks the line up where it was, without ringing the letters it missed.
+// A typed line in a black box with a white border: the wake's words, on the
+// projection (WAKE_TEXT.go, at the bottom centre) and on the phones ("look
+// around.", "why not break it?", in the middle). The box starts as just the
+// caret and grows with each letter, its left edge where the finished line will
+// start, so the letters never shift. Each letter rings a small bell (chimes.ts)
+// when `ring` is set. `from` is the local epoch ms the line's beat began, so a
+// reloaded page picks the line up where it was, without ringing the letters it missed.
 
 import { useEffect, useRef, useState } from "react";
 import { chime } from "@/app/_components/chimes";
@@ -13,11 +15,14 @@ import styles from "./Subtitle.module.css";
 
 const FADE_MS = 900;
 
-export function Subtitle({ text, from, hold }: {
+export function Subtitle({ text, from, hold = Infinity, place = "bottom", ring = true }: {
   text: string;
   from: number;
-  /** ms after `from` that the line starts to fade. */
-  hold: number;
+  /** ms after `from` that the line starts to fade (Infinity: it stays). */
+  hold?: number;
+  /** bottom: the projection; low: a phone, above its hint; center: a phone's question. */
+  place?: "bottom" | "low" | "center";
+  ring?: boolean;
 }) {
   const typed = () => Math.max(0, Math.min(text.length, Math.floor((Date.now() - from - WAKE_TYPE_DELAY_MS) / WAKE_CHAR_MS)));
   const [count, setCount] = useState(typed);
@@ -28,8 +33,10 @@ export function Subtitle({ text, from, hold }: {
     let raf = 0;
     const tick = () => {
       const next = typed();
-      for (let i = rung.current; i < next; i++) {
-        if (text[i] !== " ") chime(i, i === text.length - 1);
+      if (ring) {
+        for (let i = rung.current; i < next; i++) {
+          if (text[i] !== " ") chime(i, i === text.length - 1);
+        }
       }
       rung.current = next;
       setCount(next);
@@ -39,15 +46,17 @@ export function Subtitle({ text, from, hold }: {
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
     // typed() reads only text and from.
-  }, [text, from, hold]);
+  }, [text, from, hold, ring]);
 
   return (
-    <div className={styles.root} data-gone={gone} style={{ transitionDuration: `${FADE_MS}ms` }} aria-live="polite">
+    <div className={styles.root} data-place={place} data-gone={gone} style={{ transitionDuration: `${FADE_MS}ms` }} aria-live="polite">
       <p className={styles.line}>
-        <span aria-hidden>{text.slice(0, count)}</span>
-        <span className={styles.caret} data-done={count >= text.length} aria-hidden />
-        {/* The rest of the line, unseen, keeps the box its final width while it types. */}
-        <span className={styles.rest} aria-hidden>{text.slice(count)}</span>
+        {/* The whole line, unseen, sets where the box starts. */}
+        <span className={styles.ghost} aria-hidden>{text}<span className={styles.caret} /></span>
+        <span className={styles.box} aria-hidden>
+          {text.slice(0, count)}
+          <span className={styles.caret} data-done={count >= text.length} />
+        </span>
         <span className={styles.reader}>{text}</span>
       </p>
     </div>

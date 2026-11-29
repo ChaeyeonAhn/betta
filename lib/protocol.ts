@@ -80,10 +80,16 @@ export type PlayerView = {
  * and shows on the phone at the same moment (`revealAt`), both in their neon
  * colour for REVEAL_GLOW_MS. The room moves on to `born` REVEAL_HOLD_MS after the last reveal.
  */
-export const CAUGHT_MS = 4000;
-export const DARK_MS = 3000;
-export const REVEAL_GLOW_MS = 5000;
-export const REVEAL_HOLD_MS = 6000;
+export const CAUGHT_MS = 5000;
+export const DARK_MS = 4000;
+export const REVEAL_GLOW_MS = 12_000;
+export const REVEAL_HOLD_MS = 13_000;
+
+/**
+ * Input stage: the projection shows the grid of fry while the phones stay black
+ * for CALL_MS; then each phone rings like a notification and asks for a name.
+ */
+export const CALL_MS = 10_000;
 
 export type SessionState = {
   roundId: string;
@@ -93,6 +99,8 @@ export type SessionState = {
   stage: Stage;
   players: PlayerView[];
   effort: { total: number; threshold: number };
+  /** Epoch ms the current stage began. */
+  stageAt: number;
   /** Epoch ms when the current timed stage auto-advances, or null. */
   deadline: number | null;
   /** Born stage: epoch ms when placeholder bettas started filling the empty cells, or null. */
@@ -131,23 +139,24 @@ export type Wake = {
 export const WAKE_TEXT = {
   caught: "you\u2019re all caught up!",
   name: "what is your name?",
+  surf: "surf through the app!",
   look: "look around.",
   go: "inside your grid, all you can do is tap.",
   question: "why not break it?",
 } as const;
 /** How long each timed beat lasts. `look` ends on the room (below); `go` lasts until the walls are down. */
 export const WAKE_BEAT_MS: Partial<Record<WakeBeat, number>> = {
-  enter: 7000,
-  escape: 8000,
+  enter: 10_000,
+  escape: 16_000,
 };
-export const LOOK_MIN_MS = 12_000;
-export const LOOK_MAX_MS = 24_000;
+export const LOOK_MIN_MS = 16_000;
+export const LOOK_MAX_MS = 30_000;
 export const LOOK_PRESSURE = 0.5;
 /** Degrees of looking around (yaw and pitch, summed) before a visitor's glass cracks, once they face it again. */
 export const LOOK_CRACK_DEG = 240;
 /** The projection types its line one letter at a time. */
-export const WAKE_TYPE_DELAY_MS = 600;
-export const WAKE_CHAR_MS = 95;
+export const WAKE_TYPE_DELAY_MS = 1200;
+export const WAKE_CHAR_MS = 190;
 /** When a line has been typed out, from its beat's start. */
 export const wakeTypedAfter = (text: string) => WAKE_TYPE_DELAY_MS + text.length * WAKE_CHAR_MS;
 
@@ -208,8 +217,8 @@ export const DEFAULT_ROOM = "betta";
  * placeholder bettas fill every other cell over FILL_MS; the full grid holds
  * for FILL_HOLD_MS, then the camera comes back in for the walls.
  */
-export const FILL_MS = 14_000;
-export const FILL_HOLD_MS = 8_000;
+export const FILL_MS = 24_000;
+export const FILL_HOLD_MS = 12_000;
 /** A betta with a genome that hasn't been released after this long is released for the visitor. */
 export const RELEASE_TIMEOUT_MS = 30_000;
 /** Open stage: each visitor steers for this long, then gets their betta card. */
