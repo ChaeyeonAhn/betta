@@ -43,6 +43,8 @@ export function useDeviceLook({ clampYaw, onTap }: {
   const tap = useRef(onTap);
   tap.current = onTap;
   const drag = useRef<{ x: number; y: number; moved: boolean; from: Look } | null>(null);
+  // Set by recenter(): the next sensor reading becomes straight ahead.
+  const recentering = useRef(false);
   // iOS until a tap grants motion access: true when the sensor needs a tap and hasn't spoken yet.
   const [needsTap, setNeedsTap] = useState(false);
 
@@ -54,9 +56,11 @@ export function useDeviceLook({ clampYaw, onTap }: {
       if (e.alpha === null || e.beta === null || e.gamma === null) return;
       setNeedsTap(false);
       const now = pose(e.alpha, e.beta, e.gamma);
-      if (origin === null) {
+      if (origin === null || recentering.current) {
         origin = now;
         last = now.yaw;
+        yaw = 0;
+        recentering.current = false;
       }
       // Unwrap, so a full turn keeps counting instead of jumping at ±180.
       yaw += wrap(now.yaw - last);
@@ -122,5 +126,11 @@ export function useDeviceLook({ clampYaw, onTap }: {
     onPointerCancel: () => { drag.current = null; },
   };
 
-  return { look, handlers, needsTap };
+  /** Wherever the phone points now becomes straight ahead (yaw and pitch 0). */
+  const recenter = () => {
+    recentering.current = true;
+    look.current = { yaw: 0, pitch: 0 };
+  };
+
+  return { look, handlers, needsTap, recenter };
 }

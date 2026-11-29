@@ -43,7 +43,7 @@ export function useBettaAtlas() {
  * "still" holds that level side view without moving (the card's picture).
  * `marks`: read every frame; patches of other bettas' colour on the body.
  */
-export function BettaModel({ genome, seed, size, followHeading = false, growth, calm, marks, juvenile = false, children }: {
+export function BettaModel({ genome, seed, size, followHeading = false, growth, calm, marks, juvenile = false, gray = false, children }: {
   genome: Genome;
   seed: string;
   size: number;
@@ -51,6 +51,8 @@ export function BettaModel({ genome, seed, size, followHeading = false, growth, 
   growth?: number;
   /** Projection fry start grey and gain the adult atlas colours as they mature. */
   juvenile?: boolean;
+  /** Grey all over at full size, like the placeholders (the grid's wake). */
+  gray?: boolean;
   children?: ReactNode;
   calm?: "drift" | "still";
   marks?: () => readonly BettaMark[] | undefined;
@@ -87,6 +89,13 @@ export function BettaModel({ genome, seed, size, followHeading = false, growth, 
     membrane.material.dispose();
   }, [skin, membrane]);
 
+  useEffect(() => {
+    if (!gray) return;
+    for (const { uniforms } of [skin, membrane]) uniforms.bettaGray.value = 1;
+    eyeMaterial.color.copy(grayEye);
+    eyeRimMaterial.color.copy(grayEyeRim);
+  }, [gray, skin, membrane, eyeMaterial, eyeRimMaterial]);
+
   useFrame(({ clock }, delta) => {
     if (!fish.current) return;
     if (marks) {
@@ -105,7 +114,8 @@ export function BettaModel({ genome, seed, size, followHeading = false, growth, 
       }
     }
     if (growth !== undefined && scaled.current) {
-      const g = grown.current = MathUtils.damp(grown.current, growth, juvenile ? 5 : 2.5, delta);
+      // A juvenile's reveal takes a couple of seconds, so the adult shows itself rather than pops in.
+      const g = grown.current = MathUtils.damp(grown.current, growth, juvenile ? 1.6 : 2.5, delta);
       const frySize = juvenile ? 0.30 : 0.35;
       scaled.current.scale.setScalar(size * MathUtils.lerp(frySize, 1, g));
       for (const { uniforms } of [skin, membrane]) {

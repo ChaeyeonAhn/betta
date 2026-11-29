@@ -12,12 +12,20 @@ import { createServer as createHttpsServer } from "node:https";
 import { Server, type Socket } from "socket.io";
 import { lanAddresses } from "../lib/lan.ts";
 import {
+  CAUGHT_MS,
+  DARK_MS,
   DEFAULT_ROOM,
   FILL_HOLD_MS,
   FILL_MS,
   FEED_MS,
   GRID_MS,
+  LOOK_CRACK_DEG,
+  LOOK_MAX_MS,
+  LOOK_MIN_MS,
+  LOOK_PRESSURE,
   OPEN_MS,
+  REVEAL_HOLD_MS,
+  STIR_TAPS,
   TAPS_PER_PLAYER,
   STAGES,
   type AdminCommand,
@@ -29,6 +37,9 @@ import {
   type ServerToClient,
   type SessionState,
   type Stage,
+  type Wake,
+  WAKE_BEAT_MS,
+  WAKE_BEATS,
 } from "../lib/protocol.ts";
 import { genomeFromFeed } from "../lib/genome.ts";
 import { createGridLayout } from "../lib/gridLayout.ts";
@@ -71,6 +82,12 @@ type Player = {
   helping: number | null;
   /** Epoch ms of the last idle (dwell) reaction, so scrolling shows one face at a time. */
   idleAt: number;
+  /** Grid stage, wake: degrees looked around since `look` began, the last look, and whether it cracked the glass. */
+  restless: number;
+  look: { yaw: number; pitch: number } | null;
+  stirred: boolean;
+  /** When the grown betta shows on the projection and the phone (protocol CAUGHT_MS). */
+  revealAt: number | null;
 };
 
 const session = {
@@ -81,6 +98,8 @@ const session = {
   /** Player count the grid layout is built for; only grows during a round so cells keep their place. */
   gridSize: 0,
   fillAt: null as number | null,
+  /** Grid stage: the wake-up beat before the glass can be tapped (protocol WAKE_BEATS). */
+  wake: null as Omit<Wake, "pressure"> | null,
 };
 
 /** Players who have a betta: the ones who can push walls and swim. */
@@ -104,6 +123,10 @@ function newPlayer(id: string): Player {
     broken: false,
     helping: null,
     idleAt: 0,
+    restless: 0,
+    look: null,
+    stirred: false,
+    revealAt: null,
   };
 }
 
@@ -143,6 +166,37 @@ function breakCell(owner: Player) {
   }
 }
 
+// ---------------------------------------------------------------- wake
+
+/** Seated visitors whose phones are here: the ones the room waits for while they look around. */
+const watching = () => closedCells().filter((p) => p.socketId);
+
+/** Share of them whose glass has cracked from looking around. */
+function wakePressure() {
+  const room = watching();
+  return room.length ? room.filter((p) => p.stirred).length / room.length : 1;
+}
+
+function setBeat(beat: Wake["beat"]) {
+  session.wake = { beat, at: Date.now() };
+  // The grid's clock starts with the last line, when the glass can be tapped.
+  if (beat === "go") session.deadline = Date.now() + GRID_TIMEOUT_MS;
+  console.log(`wake → ${beat}`);
+  scheduleBroadcast();
+}
+
+function nextBeat() {
+  const index = session.wake ? WAKE_BEATS.indexOf(session.wake.beat) : -1;
+  if (index < WAKE_BEATS.length - 1) setBeat(WAKE_BEATS[index + 1]);
+}
+
+const wrapDeg = (deg: number) => ((deg % 360) + 540) % 360 - 180;
+/** Facing its own front glass: where a crack from looking around shows on the phone. */
+const FRONT_YAW = 40;
+const FRONT_PITCH = 35;
+/** One look sample counts for at most this many degrees, so a jump or a recalibration doesn't crack it. */
+const MAX_LOOK_STEP = 30;
+
 function setGenome(player: Player, genome: Genome) {
   player.genome = genome;
   // A late visitor who finishes while the tank is open swims in right away.
@@ -169,6 +223,8 @@ function release(player: Player) {
 function finishFeed(player: Player) {
   if (player.feedDone) return;
   player.feedDone = true;
+  // The phone says it's all caught up, goes dark, then the betta shows here and there at once.
+  player.revealAt = Date.now() + CAUGHT_MS + DARK_MS;
   setGenome(player, genomeFromFeed(player.feed));
   release(player);
   player.phase = session.stage === "open" ? "free" : "caged";
@@ -196,6 +252,7 @@ function setStage(stage: Stage) {
   session.stage = stage;
   session.deadline = null;
   session.fillAt = null;
+  session.wake = null;
   if (stage === "input") session.gridSize = Math.max(session.gridSize, session.players.size);
   // Everyone is grown: placeholders fill every other cell while the camera pulls back, then the full grid holds.
   if (stage === "born") {
@@ -218,10 +275,14 @@ function setStage(stage: Stage) {
       player.effort = 0;
       player.broken = false;
       player.helping = null;
+      player.restless = 0;
+      player.look = null;
+      player.stirred = false;
     }
   }
   if (stage === "grid") {
-    session.deadline = Date.now() + GRID_TIMEOUT_MS;
+    // No deadline yet: it starts with the wake's last line (setBeat "go").
+    session.wake = { beat: WAKE_BEATS[0], at: Date.now() };
     for (const player of session.players.values()) if (isFree(player)) player.helping = nearestClosed(null);
   }
   if (stage === "open") {
@@ -245,6 +306,11 @@ function reset() {
 function runAdmin(command: AdminCommand) {
   switch (command.cmd) {
     case "next": {
+      // During the wake, step through its beats first.
+      if (session.stage === "grid" && session.wake && session.wake.beat !== "go") {
+        nextBeat();
+        break;
+      }
       const index = STAGES.indexOf(session.stage);
       if (index < STAGES.length - 1) setStage(STAGES[index + 1]);
       break;
@@ -281,6 +347,8 @@ function snapshot(): SessionState {
       effort: Math.round(p.effort),
       broken: p.broken,
       helping: p.helping,
+      stirred: p.stirred,
+      revealAt: p.revealAt,
     })),
     effort: {
       total: cells().reduce((sum, p) => sum + Math.min(TAPS_PER_PLAYER, p.effort), 0),
@@ -289,6 +357,7 @@ function snapshot(): SessionState {
     deadline: session.deadline,
     fillAt: session.fillAt,
     gridSize: Math.max(1, session.gridSize),
+    wake: session.wake && { ...session.wake, pressure: wakePressure() },
   };
 }
 
@@ -413,7 +482,7 @@ io.on("connection", (socket) => {
   // A tap goes to the player's own glass, or, once they are out, to the cell they are helping.
   socket.on("effort", ({ amount }) => {
     const player = playerOf(socket);
-    if (!player || session.stage !== "grid" || !player.genome) return;
+    if (!player || session.stage !== "grid" || !player.genome || session.wake?.beat !== "go") return;
     const taps = Math.min(3, Math.max(0, Math.round(Number(amount) || 0)));
     if (!taps) return;
     if (isFree(player) && cellAt(player.helping)?.broken !== false) player.helping = nearestClosed(player.slot);
@@ -431,6 +500,29 @@ io.on("connection", (socket) => {
     if (!cell || cell.broken || player.helping === cell.slot) return;
     player.helping = cell.slot;
     scheduleBroadcast();
+  });
+
+  // Inside the cell: relayed to the projection (the cell shakes as its visitor
+  // looks around); during the wake it also adds up, and cracks the glass.
+  socket.on("look", (look) => {
+    const player = playerOf(socket);
+    if (!player || session.stage !== "grid" || !player.genome || player.slot === null || player.broken) return;
+    const yaw = Number(look?.yaw), pitch = Number(look?.pitch);
+    if (!Number.isFinite(yaw) || !Number.isFinite(pitch) || Math.abs(yaw) > 1e5 || Math.abs(pitch) > 90) return;
+    const beat = session.wake?.beat;
+    if ((beat === "look" || beat === "escape") && !player.stirred) {
+      if (player.look) {
+        const step = Math.abs(yaw - player.look.yaw) + Math.abs(pitch - player.look.pitch);
+        player.restless += Math.min(MAX_LOOK_STEP, step);
+      }
+      if (player.restless >= LOOK_CRACK_DEG && Math.abs(wrapDeg(yaw)) < FRONT_YAW && Math.abs(pitch) < FRONT_PITCH) {
+        player.stirred = true;
+        player.effort = Math.max(player.effort, STIR_TAPS);
+        scheduleBroadcast();
+      }
+    }
+    player.look = { yaw, pitch };
+    io.to("screens").emit("look", { yaw, pitch, playerId: player.id });
   });
 
   socket.on("release", () => {
@@ -474,13 +566,22 @@ setInterval(() => {
   }
   if (session.stage === "input") {
     const active = [...session.players.values()].filter((player) => player.socketId);
-    if (active.length && active.every((player) => player.feedDone)) setStage("born");
+    // Everyone is done, and the last betta has had its moment.
+    const lastReveal = Math.max(0, ...active.map((player) => player.revealAt ?? 0));
+    if (active.length && active.every((player) => player.feedDone) && now >= lastReveal + REVEAL_HOLD_MS) setStage("born");
   }
   if (session.stage === "born" && session.deadline && Date.now() >= session.deadline) {
     console.log("grid full: walls up");
     setStage("grid");
   }
   if (session.stage !== "grid") return;
+  const wake = session.wake;
+  if (wake && wake.beat !== "go") {
+    const since = now - wake.at;
+    const timed = WAKE_BEAT_MS[wake.beat];
+    if (timed !== undefined ? since >= timed
+      : wake.beat === "look" && since >= LOOK_MIN_MS && (wakePressure() >= LOOK_PRESSURE || since >= LOOK_MAX_MS)) nextBeat();
+  }
   // Visitors who finish late, or whose cell went from under them, find a closed cell to help.
   for (const player of session.players.values()) {
     if (isFree(player) && cellAt(player.helping)?.broken !== false) {

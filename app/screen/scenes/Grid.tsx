@@ -1,35 +1,69 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { BettaShape } from "@/app/_components/BettaShape";
 import { iconAspect, iconUrl } from "@/app/_components/surfaceIconImages";
 import { Hint } from "@/app/_components/Hint";
-import type { PlayerView, SessionState } from "@/lib/protocol";
+import { REVEAL_GLOW_MS, WAKE_TEXT, wakeTypedAfter, type Look, type PlayerView, type SessionState } from "@/lib/protocol";
 import { BettaVisual } from "./BettaCanvas";
 import styles from "./Grid.module.css";
 import { createGridLayout, type GridHandoff } from "./gridLayout";
 import { crackLines } from "./cracks";
 import { REACTION_MS, type GridReactionEvent } from "./GridReaction";
 import { FRY_GENOME, GridTank } from "./GridTank";
+import { Subtitle } from "./Subtitle";
+import { escapeFrom as escapeStart, neonColor, useRevealed } from "./wake";
+
+/** The wake's one line on the projection stays this long after it is typed, then fades and the tap icon comes. */
+const GO_LINE_HOLD_MS = 8000;
 
 /**
  * Creation, the fill and the walls, on one WebGL tank. During the handoff to
  * the open tank, the last lattice fades over the freed fish.
  * `clockOffset`: server time minus this device's, for the fill clock.
  */
-export function Grid({ state, leaving = false, reactions, clockOffset = 0, handoff }: {
+export function Grid({ state, leaving = false, reactions, clockOffset = 0, handoff, looks }: {
   state: SessionState;
   leaving?: boolean;
   reactions?: GridReactionEvent[];
   clockOffset?: number;
   handoff?: GridHandoff;
+  /** Grid stage: where each visitor's phone looks (Screen.tsx fills it from `look`). */
+  looks?: ReadonlyMap<string, Look>;
 }) {
   const walls = state.stage === "grid";
+  // The wake: its beat on this screen's clock, how hard the view trembles, the neon, the one line.
+  const wake = walls ? state.wake : null;
+  const beat = wake?.beat;
+  const wakeAt = wake ? wake.at - clockOffset : 0;
+  const goHold = wakeTypedAfter(WAKE_TEXT.go) + GO_LINE_HOLD_MS;
+  const escapeFrom = escapeStart(wake, clockOffset);
+  const pressure = useRef(0);
+  pressure.current = beat === "look" ? 0.35 + 0.65 * (wake?.pressure ?? 0) : beat === "escape" ? 1 : 0;
+  const shake = useMemo(() => () => pressure.current, []);
+  // A betta stays a grey fry until its reveal, when its cell glows in its visitor's colour (as their phone does).
+  const revealed = useRevealed(state.players, clockOffset);
+  const tapReady = useReached(beat === "go" ? wakeAt + goHold : null);
+  const hint = !walls || leaving ? null
+    : !wake || (beat === "go" && tapReady) ? "tap"
+    : beat === "look" || beat === "escape" ? "turn"
+    : null;
   const fillStart = state.fillAt === null ? null : state.fillAt - clockOffset;
   const layout = useMemo(() => createGridLayout(state.gridSize), [state.gridSize]);
   const { slots, side } = layout;
   const bettas = state.players.flatMap((player) =>
-    player.slot !== null && player.slot < slots.length ? [{ ...player, slot: player.slot }] : []);
+    player.slot !== null && player.slot < slots.length
+      ? [{
+          ...player,
+          slot: player.slot,
+          genome: revealed.has(player.id) ? player.genome : null,
+          glow: player.revealAt === null ? undefined : {
+            color: neonColor(state.roundId, player.slot),
+            from: player.revealAt - clockOffset,
+            until: player.revealAt - clockOffset + REVEAL_GLOW_MS,
+          },
+        }]
+      : []);
 
   return (
     <section className={styles.root} data-leaving={leaving}>
@@ -55,7 +89,8 @@ export function Grid({ state, leaving = false, reactions, clockOffset = 0, hando
         );
       })}>
         <GridTank players={bettas} layout={layout} reactions={reactions} leaving={leaving}
-          fillStart={fillStart} full={walls || leaving} handoff={handoff} />
+          fillStart={fillStart} full={walls || leaving} handoff={handoff}
+          looks={walls && !leaving ? looks : undefined} shake={walls && !leaving ? shake : undefined} escapeFrom={escapeFrom} />
       </BettaVisual>
       {walls && !leaving && bettas.filter((player) => !player.broken).map((player) => {
         const { x, y } = slots[player.slot];
@@ -66,11 +101,12 @@ export function Grid({ state, leaving = false, reactions, clockOffset = 0, hando
         );
       })}
 
-      {walls && !leaving && (
+      {hint && (
         <footer className={styles.footer}>
-          <Hint kind="tap" size={64} className={styles.hint} />
+          <Hint kind={hint} size={64} className={styles.hint} />
         </footer>
       )}
+      {beat === "go" && !leaving && <Subtitle key={`${state.roundId}:go`} text={WAKE_TEXT.go} from={wakeAt} hold={goHold} />}
     </section>
   );
 }
@@ -107,4 +143,15 @@ function Cracks({ player, side }: { player: PlayerView; side: number }) {
       })}
     </svg>
   );
+}
+
+/** True once Date.now() reaches `at` (local epoch ms); false while `at` is null. */
+function useReached(at: number | null) {
+  const [reached, setReached] = useState<number | null>(null);
+  useEffect(() => {
+    if (at === null) return;
+    const timer = setTimeout(() => setReached(at), Math.max(0, at - Date.now()));
+    return () => clearTimeout(timer);
+  }, [at]);
+  return at !== null && reached === at;
 }

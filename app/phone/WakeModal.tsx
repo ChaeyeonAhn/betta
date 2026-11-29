@@ -1,0 +1,33 @@
+"use client";
+
+// The phone stepping aside for the projection, in words or in black.
+//   caught    as the feed ends: "you're all caught up!", a modal that can't be closed
+//   dark      then black, while the projection gets ready to show the betta
+//   question  the grid's wake: "why not break it?" until the visitor taps it
+// Words only explain; an action's icon comes when it is due (Cell's hint).
+
+import { WAKE_TEXT } from "@/lib/protocol";
+import styles from "./WakeModal.module.css";
+
+export function WakeModal({ kind, onTap }: { kind: "caught" | "dark" | "question"; onTap?: () => void }) {
+  const label = kind === "caught" ? WAKE_TEXT.caught : kind === "question" ? WAKE_TEXT.question : undefined;
+  return (
+    <div className={styles.root} data-kind={kind} role="dialog" aria-modal aria-label={label ?? "wait"} onPointerUp={onTap}>
+      {kind === "caught" && (
+        <div className={styles.card}>
+          {/* A ring with a tick, as feeds end. */}
+          <svg className={styles.done} viewBox="0 0 48 48" aria-hidden>
+            <circle cx="24" cy="24" r="21" />
+            <path d="M14.5 24.5 l6.5 6.5 l12.5 -13" />
+          </svg>
+          <p className={styles.text}>{WAKE_TEXT.caught}</p>
+        </div>
+      )}
+      {kind === "question" && (
+        <div className={styles.card}>
+          <p className={styles.text}>{WAKE_TEXT.question}</p>
+        </div>
+      )}
+    </div>
+  );
+}

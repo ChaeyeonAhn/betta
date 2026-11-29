@@ -13,6 +13,13 @@
 //                 a delay; the fades run on the GPU.
 //   Grid stage    each cell breaks on its own. Its betta swims out to the glass
 //                 of the cell its visitor is helping and waits there.
+//   Reveal        a visitor's cell glows in their neon colour as their betta shows (`glow`).
+//   Wake          before the glass takes taps: a phone swims into its cell (`pov.enterAt`), a cell
+//                 shakes as its visitor looks around (`looks`), the whole view
+//                 trembles with the room's pressure (`shake`), and one
+//                 placeholder cracks and breaks out by itself (`escapeFrom`),
+//                 a grey fish that swims to the nearest visitor's glass. The
+//                 projection and the phones all draw that breakout.
 
 import { PaintedWater } from "@/app/_components/PaintedWater";
 import { Line } from "@react-three/drei";
@@ -31,7 +38,7 @@ import {
   PerspectiveCamera,
   ShaderMaterial,
 } from "three";
-import { FILL_MS, type Genome } from "@/lib/protocol";
+import { FILL_MS, TAPS_PER_PLAYER, type Genome } from "@/lib/protocol";
 import { BettaCanvas, stagePoint } from "./BettaCanvas";
 import { BettaModel } from "./BettaModel";
 import { crackLines } from "./cracks";
@@ -39,6 +46,7 @@ import { GridFillerFish } from "./GridFillerFish";
 import { GridReaction, type GridReactionEvent } from "./GridReaction";
 import { GRID_CAMERA_DISTANCE, GRID_FISH, helperSpot, STAGE_H, STAGE_W, type createGridLayout, type GridHandoff } from "./gridLayout";
 import { swimmingPitch } from "./swimmingPitch";
+import { ENTER_MS } from "./wake";
 
 type Point = [number, number, number];
 export type GridPlayer = {
@@ -49,12 +57,19 @@ export type GridPlayer = {
   /** Grid stage: out of its cell, at the glass of the `helping` slot. */
   broken?: boolean;
   helping?: number | null;
+  /** Its cell's edges glow in this colour from `from` until `until` (local epoch ms), fading in and out. */
+  glow?: Glow;
 };
+export type Glow = { color: string; from: number; until: number };
 export const FRY_GENOME: Genome = { hue: 0, saturation: 0, finLength: 0.4, boundary: 0.5, sociability: 0.4 };
 type Layout = ReturnType<typeof createGridLayout>;
 type Look = { yaw: number; pitch: number };
-/** A visitor's phone: the camera sits inside their cell, looking out of the grid. */
-export type Pov = { slot: number; id: string; effort: number; look: RefObject<Look> };
+/**
+ * A visitor's phone: the camera sits inside their cell, looking out of the grid.
+ * `enterAt` (local epoch ms): until then the camera is outside, facing the cell;
+ * from then it swims in over ENTER_MS and turns round. Null: already inside.
+ */
+export type Pov = { slot: number; id: string; effort: number; look: RefObject<Look>; enterAt?: number | null };
 /** A visitor's phone once their betta is out: the camera faces the glass of the cell they help. */
 export type Outside = { id: string; slot: number };
 
@@ -78,6 +93,18 @@ const TAN_H = (STAGE_W / 2) / GRID_CAMERA_DISTANCE;
 const RESTING_REACH = 1.25;
 
 const smooth = (t: number) => t * t * (3 - 2 * t);
+
+/** The placeholder that breaks out in the wake: its glass cracks over this long, then gives way. */
+export const ESCAPE_CRACK_MS = 1600;
+/** Its cage's front edges go over this long once it breaks. */
+const ESCAPE_CUT_MS = 250;
+const ESCAPE_GENOME: Genome = { hue: 0, saturation: 0, finLength: 0.65, boundary: 0.5, sociability: 0.5 };
+const ESCAPE_ID = "escape";
+/** Cell shake: kick per degree turned (share of a cell), spring, damping, furthest it goes. */
+const SHAKE_KICK = 0.04;
+const SHAKE_SPRING = 60;
+const SHAKE_DAMP = 9;
+const SHAKE_MAX = 0.06;
 
 /** The projection camera's distance, as a multiple of its resting one, `t` seconds into the fill. */
 function zoomAt(t: number) {
@@ -122,7 +149,7 @@ function cubeCenter([x, y, z]: Point, side: number): Point {
  */
 function buildGrid(layout: Layout, occupied: ReadonlySet<number>, wide: boolean) {
   const { slots, side, rows, columns, pitchX, pitchY } = layout;
-  type Cell = { front: Point; quiet: boolean; fish: number; line: number; seated: boolean };
+  type Cell = { front: Point; quiet: boolean; fish: number; line: number; seated: boolean; slot: number };
   const cells: Cell[] = [];
   const reachX = wide ? 48 : 1;
   const reachY = wide ? 24 : 1;
@@ -146,24 +173,31 @@ function buildGrid(layout: Layout, occupied: ReadonlySet<number>, wide: boolean)
             ? 0.8 + layer * 0.3 + h * 1.8
             : Math.min(FILL_S - FADE_S, timeForZoom(needed) - 0.3 + h * 0.9);
         const line = !wide || needed <= RESTING_REACH ? -1e3 : fish;
-        cells.push({ front: [x, y, z], quiet, fish, line, seated: occupied.has(slot) });
+        cells.push({ front: [x, y, z], quiet, fish, line, seated: occupied.has(slot), slot });
       }
     }
   }
+  // The wake: the empty front cell nearest the middle is the one that breaks out
+  // (the same one on the projection and on every phone, which build every front cell).
+  const escape = cells.filter((cell) => cell.quiet && !cell.seated && cell.slot >= 0)
+    .sort((a, b) => Math.hypot(a.front[0], a.front[1]) - Math.hypot(b.front[0], b.front[1]))[0];
 
   const positions: number[] = [];
   const colors: number[] = [];
   const lineDelays: number[] = [];
+  const cuts: number[] = [];
   const quietFront = new Color("#60646b");
   const quietDepth = new Color("#49566e");
   const distant = new Color("#242936");
-  cells.forEach(({ front, quiet, line }) => {
+  cells.forEach((cell) => {
+    const { front, quiet, line } = cell;
     const { frame, interior } = cubeEdges(front, side);
-    for (const [points, color] of [[frame, quiet ? quietFront : distant], [interior, quiet ? quietDepth : distant]] as const) {
+    for (const [points, color, isFrame] of [[frame, quiet ? quietFront : distant, true], [interior, quiet ? quietDepth : distant, false]] as const) {
       for (const p of points) {
         positions.push(...p);
         colors.push(color.r, color.g, color.b);
         lineDelays.push(line);
+        cuts.push(isFrame && cell === escape ? 1 : 0);
       }
     }
   });
@@ -171,8 +205,15 @@ function buildGrid(layout: Layout, occupied: ReadonlySet<number>, wide: boolean)
   lines.setAttribute("position", new Float32BufferAttribute(positions, 3));
   lines.setAttribute("color", new Float32BufferAttribute(colors, 3));
   lines.setAttribute("delay", new Float32BufferAttribute(lineDelays, 1));
+  lines.setAttribute("cut", new Float32BufferAttribute(cuts, 1));
   const empty = cells.filter((cell) => !cell.seated);
-  return { lines, centers: empty.map(({ front }) => cubeCenter(front, side)), delays: empty.map((cell) => cell.fish) };
+  return {
+    lines,
+    centers: empty.map(({ front }) => cubeCenter(front, side)),
+    delays: empty.map((cell) => cell.fish),
+    /** Which placeholder (index into centers) breaks out in the wake, and its slot. */
+    escape: escape ? { index: empty.indexOf(escape), slot: escape.slot } : null,
+  };
 }
 
 /**
@@ -182,7 +223,7 @@ function buildGrid(layout: Layout, occupied: ReadonlySet<number>, wide: boolean)
  * `leaving`: only the cubes and the fading bettas, on a clear background, so
  * the open tank shows through while the grid fades away.
  */
-export function GridTank({ players, layout, fillStart = null, full = false, pov, outside, leaving = false, reactions = [], handoff }: {
+export function GridTank({ players, layout, fillStart = null, full = false, pov, outside, leaving = false, reactions = [], handoff, looks, shake, escapeFrom = null }: {
   players: GridPlayer[];
   layout: Layout;
   fillStart?: number | null;
@@ -193,6 +234,12 @@ export function GridTank({ players, layout, fillStart = null, full = false, pov,
   reactions?: GridReactionEvent[];
   /** Projection only: freed bettas report where they are, for the open tank to start them there. */
   handoff?: GridHandoff;
+  /** Projection, grid stage: where each visitor's phone looks, latest sample per id (a new object per sample). */
+  looks?: ReadonlyMap<string, Look>;
+  /** Projection: how hard the view trembles, 0–1, read every frame. */
+  shake?: () => number;
+  /** Projection: local epoch ms the placeholder's breakout began (0 = long done), or null. */
+  escapeFrom?: number | null;
 }) {
   const wide = !pov;
   const occupiedKey = players.map((p) => p.slot).sort((a, b) => a - b).join(",");
@@ -210,6 +257,29 @@ export function GridTank({ players, layout, fillStart = null, full = false, pov,
 
   const { slots, side } = layout;
   const me = pov?.id ?? outside?.id;
+  // A phone swimming into its cell sees its own fish until the camera passes it.
+  const enterAt = pov?.enterAt ?? null;
+  const passed = useReachedAt(enterAt === null ? null : enterAt + ENTER_MS * 0.45);
+  const inside = !!pov && (enterAt === null || passed);
+  // The breakout, for the parts drawn on the GPU every frame: the placeholder leaves its instance, its front edges go.
+  const escapeAt = useRef(escapeFrom);
+  escapeAt.current = escapeFrom;
+  const sinceBreak = useMemo(() => () => {
+    const from = escapeAt.current;
+    return from === null || !grid.escape ? -1 : Date.now() - from - ESCAPE_CRACK_MS;
+  }, [grid]);
+  const hidden = useMemo(() => () => (sinceBreak() >= 0 ? grid.escape?.index ?? -1 : -1), [grid, sinceBreak]);
+  const cut = useMemo(() => () => {
+    const t = sinceBreak();
+    return t < 0 ? 1 : Math.max(0, 1 - t / ESCAPE_CUT_MS);
+  }, [sinceBreak]);
+  // The grey fish heads for the nearest visitor whose glass is still closed.
+  const escapeSlot = grid.escape?.slot;
+  const escapeTarget = escapeSlot === undefined ? undefined : players
+    .filter((player) => player.genome && !player.broken)
+    .map((player) => player.slot)
+    .sort((a, b) => Math.hypot(slots[a].x - slots[escapeSlot].x, slots[a].y - slots[escapeSlot].y)
+      - Math.hypot(slots[b].x - slots[escapeSlot].x, slots[b].y - slots[escapeSlot].y))[0] ?? escapeSlot;
   // Fog distances are measured from the camera: the middle of a cell, in front
   // of the glass, or the projection's camera, which moves (ProjectionCamera keeps the fog with it).
   const endOfGrid = pov ? (DEPTH_ROWS * Z_PITCH + 2) * side
@@ -221,24 +291,29 @@ export function GridTank({ players, layout, fillStart = null, full = false, pov,
     <BettaCanvas background={null} distance={GRID_CAMERA_DISTANCE} scenery={(
       <>
         {!leaving && <PaintedWater variant={pov || outside ? "deep" : "seabed"} followCamera={!!pov} />}
-        {pov && <PovCamera center={cubeCenter(stagePoint(slots[pov.slot].x, slots[pov.slot].y), side)} side={side} look={pov.look} />}
+        {pov && <PovCamera center={cubeCenter(stagePoint(slots[pov.slot].x, slots[pov.slot].y), side)} side={side}
+          look={pov.look} enterAt={enterAt} />}
         {outside && <OutsideCamera slot={slots[outside.slot]} side={side} />}
-        {!pov && !outside && <ProjectionCamera elapsed={elapsed} pullBack={!full} side={side} />}
+        {!pov && !outside && <ProjectionCamera elapsed={elapsed} pullBack={!full} side={side} shake={shake} />}
         <fog attach="fog" args={[FOG, fogNear, endOfGrid]} />
-        <LatticeLines geometry={grid.lines} elapsed={elapsed} />
+        <LatticeLines geometry={grid.lines} elapsed={elapsed} cut={cut} />
       </>
     )}>
-      <GridFillerFish centers={grid.centers} delays={grid.delays} elapsed={elapsed} size={side * 0.39} />
+      <GridFillerFish centers={grid.centers} delays={grid.delays} elapsed={elapsed} size={side * 0.39} hidden={hidden} />
       {players.map((player) => {
         const { x, y } = slots[player.slot];
         return (
           <VisitorCell key={player.id} player={player} x={x} y={y} side={side}
             reactions={reactions.filter(({ playerId }) => playerId === player.id)}
-            inside={pov?.id === player.id ? pov.effort : undefined}
+            inside={pov?.id === player.id && inside ? pov.effort : undefined}
             cracked={outside?.slot === player.slot ? player.effort ?? 0 : undefined}
+            look={looks && !player.broken && !leaving ? () => looks.get(player.id) : undefined}
             empty={leaving} />
         );
       })}
+      {escapeFrom !== null && escapeSlot !== undefined && escapeTarget !== undefined && (
+        <Escape from={escapeFrom} slot={escapeSlot} target={escapeTarget} layout={layout} leaving={leaving} />
+      )}
       {players.map((player) => player.broken && player.genome && player.id !== me && (
         <FreeBetta key={player.id} player={player} genome={player.genome} layout={layout} leaving={leaving} handoff={handoff} />
       ))}
@@ -252,7 +327,7 @@ export function GridTank({ players, layout, fillStart = null, full = false, pov,
  * cracks on the front glass it is looking through. `cracked`: the camera is in
  * front of this cell, so draw its cracks on the glass from outside too.
  */
-function VisitorCell({ player, x, y, side, reactions, inside, cracked, empty = false }: {
+function VisitorCell({ player, x, y, side, reactions, inside, cracked, look, empty = false }: {
   player: GridPlayer;
   x: number;
   y: number;
@@ -260,6 +335,8 @@ function VisitorCell({ player, x, y, side, reactions, inside, cracked, empty = f
   reactions: GridReactionEvent[];
   inside?: number;
   cracked?: number;
+  /** The projection: where this visitor's phone looks; turning it shakes the cell. */
+  look?: () => Look | undefined;
   /** The walls are down: just the cube's lines, and the betta fading quickly as the open tank's copy takes over. */
   empty?: boolean;
 }) {
@@ -273,12 +350,39 @@ function VisitorCell({ player, x, y, side, reactions, inside, cracked, empty = f
   }, [x, y, side]);
   const [releasedAt] = useState(Date.now);
   const broken = !!player.broken;
+  // Every edge of the cube, for the neon.
+  const edges = useMemo(() => [...frame, ...interior], [frame, interior]);
+  // Each turn of the phone kicks the cell the way its fish turned (turning right looks
+  // toward −x, as the projection sees it); a spring brings it back.
+  const group = useRef<Group>(null);
+  const kick = useRef<{ prev?: Look; x: number; y: number; vx: number; vy: number }>({ x: 0, y: 0, vx: 0, vy: 0 });
+  useFrame((_, delta) => {
+    const object = group.current;
+    if (!object || !look) return;
+    const k = kick.current;
+    const dt = Math.min(delta, 0.05);
+    const now = look();
+    if (now && now !== k.prev) {
+      if (k.prev) {
+        k.vx -= MathUtils.clamp(now.yaw - k.prev.yaw, -20, 20) * side * SHAKE_KICK;
+        k.vy += MathUtils.clamp(now.pitch - k.prev.pitch, -20, 20) * side * SHAKE_KICK;
+      }
+      k.prev = now;
+    }
+    k.vx += (-k.x * SHAKE_SPRING - k.vx * SHAKE_DAMP) * dt;
+    k.vy += (-k.y * SHAKE_SPRING - k.vy * SHAKE_DAMP) * dt;
+    k.x = MathUtils.clamp(k.x + k.vx * dt, -side * SHAKE_MAX, side * SHAKE_MAX);
+    k.y = MathUtils.clamp(k.y + k.vy * dt, -side * SHAKE_MAX, side * SHAKE_MAX);
+    object.position.set(center[0] + k.x, center[1] + k.y, center[2]);
+    object.rotation.z = (k.x / side) * 0.6;
+  });
   return (
-    <group position={center}>
+    <group ref={group} position={center}>
       <Line points={interior} segments color="#97a9c8" lineWidth={1.15} fog toneMapped={false}
         transparent={broken} opacity={broken ? 0.45 : 1} />
       {/* A broken cell has lost its front glass. */}
       {!broken && <Line points={frame} segments color="#f5e4dd" lineWidth={1.6} fog toneMapped={false} />}
+      {player.glow && !broken && <NeonFrame points={edges} glow={player.glow} />}
       {empty && player.genome && !broken && (
         <FadeIn from={releasedAt} out duration={RELEASE_MS}>
           <BettaModel genome={player.genome} seed={player.id} size={side * GRID_FISH} />
@@ -309,16 +413,59 @@ function VisitorCell({ player, x, y, side, reactions, inside, cracked, empty = f
   );
 }
 
+/** Neon on a cell's edges: a bright line inside wide faint ones, for the blur of a glow. */
+const NEON_LAYERS: [width: number, opacity: number][] = [[2.5, 1], [8, 0.55], [18, 0.28], [34, 0.12]];
+
+function NeonFrame({ points, glow }: { points: Point[]; glow: Glow }) {
+  const group = useRef<Group>(null);
+  const level = useRef(0);
+  const span = useRef(glow);
+  span.current = glow;
+  useFrame((_, delta) => {
+    const object = group.current;
+    if (!object) return;
+    const now = Date.now();
+    const on = now >= span.current.from && now < span.current.until;
+    level.current = MathUtils.damp(level.current, on ? 1 : 0, on ? 2.6 : 1.5, Math.min(delta, 0.05));
+    object.visible = level.current > 0.01;
+    object.children.forEach((child, i) => {
+      const material = (child as Mesh).material as Material | undefined;
+      if (material) material.opacity = NEON_LAYERS[i][1] * level.current;
+    });
+  });
+  return (
+    <group ref={group} visible={false}>
+      {NEON_LAYERS.map(([width]) => (
+        <Line key={width} points={points} segments color={glow.color} lineWidth={width}
+          transparent opacity={0} depthWrite={false} toneMapped={false} />
+      ))}
+    </group>
+  );
+}
+
+/** True once Date.now() reaches `at` (local epoch ms); false while it is null. */
+function useReachedAt(at: number | null) {
+  const [reached, setReached] = useState<number | null>(null);
+  useEffect(() => {
+    if (at === null || !Number.isFinite(at)) return;
+    const timer = setTimeout(() => setReached(at), Math.max(0, at - Date.now()));
+    return () => clearTimeout(timer);
+  }, [at]);
+  return at !== null && reached === at;
+}
+
 /**
  * A betta whose cell broke: it swims out through the open front to the glass
  * of the cell its visitor helps, waits there, and moves on when that one breaks.
  */
-function FreeBetta({ player, genome, layout, leaving, handoff }: {
+function FreeBetta({ player, genome, layout, leaving, handoff, gray = false }: {
   player: GridPlayer;
   genome: Genome;
   layout: Layout;
   leaving: boolean;
   handoff?: GridHandoff;
+  /** The wake's placeholder: a grey adult. */
+  gray?: boolean;
 }) {
   const { slots, side } = layout;
   const group = useRef<Group>(null);
@@ -361,11 +508,46 @@ function FreeBetta({ player, genome, layout, leaving, handoff }: {
     });
   });
 
-  const fish = <BettaModel genome={genome} seed={player.id} size={side * GRID_FISH} followHeading />;
+  const fish = <BettaModel genome={genome} seed={player.id} size={side * GRID_FISH} followHeading gray={gray} />;
   return (
     <group ref={group}>
       {leaving ? <FadeIn from={fadeFrom} out duration={RELEASE_MS}>{fish}</FadeIn> : fish}
     </group>
+  );
+}
+
+/**
+ * The wake's placeholder breaking out on its own: its glass cracks over
+ * ESCAPE_CRACK_MS, then it is out (GridTank hides its instance and its cage's
+ * front edges) and swims to the glass of the nearest visitor's cell.
+ */
+function Escape({ from, slot, target, layout, leaving }: {
+  from: number;
+  slot: number;
+  target: number;
+  layout: Layout;
+  leaving: boolean;
+}) {
+  const { slots, side } = layout;
+  const progress = () => Math.min(1, Math.max(0, (Date.now() - from) / ESCAPE_CRACK_MS));
+  const [cracked, setCracked] = useState(progress);
+  useEffect(() => {
+    if (cracked >= 1) return;
+    const timer = setInterval(() => setCracked(progress()), 80);
+    return () => clearInterval(timer);
+    // progress() reads only `from`.
+  }, [from, cracked >= 1]);
+  const center = useMemo(() => cubeCenter(stagePoint(slots[slot].x, slots[slot].y), side), [slots, slot, side]);
+  if (cracked < 1) {
+    return (
+      <group position={center}>
+        <FrontCracks id={ESCAPE_ID} effort={cracked * TAPS_PER_PLAYER} side={side} />
+      </group>
+    );
+  }
+  return (
+    <FreeBetta player={{ id: ESCAPE_ID, genome: ESCAPE_GENOME, slot, broken: true, helping: target }}
+      genome={ESCAPE_GENOME} layout={layout} leaving={leaving} gray />
   );
 }
 
@@ -393,9 +575,22 @@ const rad = Math.PI / 180;
  * back in, so the cells sit where the cracks and the open tank expect them.
  * The fog moves with it.
  */
-function ProjectionCamera({ elapsed, pullBack, side }: { elapsed: () => number; pullBack: boolean; side: number }) {
+function ProjectionCamera({ elapsed, pullBack, side, shake }: {
+  elapsed: () => number;
+  pullBack: boolean;
+  side: number;
+  shake?: () => number;
+}) {
   const { camera, scene } = useThree();
-  useFrame((_, delta) => {
+  const tremble = useRef(0);
+  useFrame(({ clock }, delta) => {
+    // The room's pressure: a slow sway with a fine shiver on top, a few pixels at most.
+    if (shake) {
+      const amount = tremble.current = MathUtils.damp(tremble.current, shake(), 1.6, Math.min(delta, 0.05));
+      const t = clock.elapsedTime;
+      camera.position.x = amount * (Math.sin(t * 0.7) * 3 + Math.sin(t * 12.3) * 0.7);
+      camera.position.y = amount * (Math.sin(t * 0.53 + 1) * 1.6 + Math.sin(t * 17.9) * 0.5);
+    }
     const target = GRID_CAMERA_DISTANCE * (pullBack ? zoomAt(elapsed()) : 1);
     const z = camera.position.z;
     camera.position.z = pullBack ? target : z + (target - z) * Math.min(1, delta * 1.4);
@@ -437,18 +632,53 @@ function OutsideCamera({ slot, side }: { slot: { x: number; y: number }; side: n
  * The phone's camera, inside its cell. It faces out of the grid (+z),
  * so turning right looks toward −x: the cells to the visitor's left on the
  * projection, exactly as they would be for a fish looking back at the room.
+ * Before `enterAt` it waits outside, facing the cell (as the Helper's camera
+ * does); then it swims in through the glass and turns round to face the room.
  */
-function PovCamera({ center, side, look }: { center: Point; side: number; look: RefObject<Look> }) {
+function PovCamera({ center, side, look, enterAt }: {
+  center: Point;
+  side: number;
+  look: RefObject<Look>;
+  enterAt: number | null;
+}) {
   const camera = useThree((state) => state.camera);
   const eased = useRef<Look | null>(null);
+  const settled = useRef(enterAt === null);
   useEffect(() => {
     if (!(camera instanceof PerspectiveCamera)) return;
-    camera.fov = 80;
     camera.near = side * 0.05;
-    camera.far = (DEPTH_ROWS * Z_PITCH + 4) * side;
+    camera.far = (DEPTH_ROWS * Z_PITCH + 6) * side;
     camera.updateProjectionMatrix();
   }, [camera, side]);
   useFrame((_, delta) => {
+    const [cx, cy, cz] = center;
+    const t = enterAt === null ? 1 : (Date.now() - enterAt) / ENTER_MS;
+    const lens = (fov: number) => {
+      if (!(camera instanceof PerspectiveCamera) || Math.abs(camera.fov - fov) < 0.01) return;
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+    };
+    if (t < 1) {
+      settled.current = false;
+      // Outside, far enough back that the whole cell (and its glow) fits a portrait screen;
+      // through the glass to the middle; then turn round, toward the back.
+      const aspect = camera instanceof PerspectiveCamera ? camera.aspect : 1;
+      const fit = (side * 0.64) / (Math.tan(32 * rad) * Math.min(1, aspect));
+      const outside = cz + side / 2 + Math.max(side * 1.45, fit);
+      const middle = cz + side * 0.1;
+      const swim = smooth(Math.min(1, Math.max(0, t / 0.6)));
+      const turn = smooth(Math.min(1, Math.max(0, (t - 0.6) / 0.4)));
+      camera.position.set(cx, cy, MathUtils.lerp(MathUtils.lerp(outside, middle, swim), cz - side * 0.25, turn));
+      camera.rotation.set(0, Math.PI * turn, 0, "YXZ");
+      lens(MathUtils.lerp(MathUtils.lerp(64, 72, swim), 80, turn));
+      return;
+    }
+    lens(80);
+    // Just turned round: look on from straight ahead (the phone recentres at the same moment).
+    if (!settled.current) {
+      settled.current = true;
+      eased.current = { yaw: 0, pitch: 0 };
+    }
     const target = look.current ?? { yaw: 0, pitch: 0 };
     const now = eased.current ?? { ...target };
     const k = Math.min(1, delta * 10);
@@ -456,7 +686,7 @@ function PovCamera({ center, side, look }: { center: Point; side: number; look: 
     now.pitch += (target.pitch - now.pitch) * k;
     eased.current = now;
     // Sit toward the back of the cell, so the open front frames the view.
-    camera.position.set(center[0], center[1], center[2] - side * 0.25);
+    camera.position.set(cx, cy, cz - side * 0.25);
     camera.rotation.set(now.pitch * rad, Math.PI - now.yaw * rad, 0, "YXZ");
   });
   return null;
@@ -464,14 +694,16 @@ function PovCamera({ center, side, look }: { center: Point; side: number; look: 
 
 const linesVertex = /* glsl */ `
   attribute float delay;
+  attribute float cut;
   uniform float elapsed;
   uniform float fadeTime;
+  uniform float cutOpacity;
   varying vec3 vColor;
   varying float vAlpha;
   varying float vDepth;
   void main() {
     vColor = color;
-    vAlpha = clamp((elapsed - delay) / fadeTime, 0., 1.);
+    vAlpha = clamp((elapsed - delay) / fadeTime, 0., 1.) * mix(1., cutOpacity, cut);
     vec4 mv = modelViewMatrix * vec4(position, 1.);
     vDepth = -mv.z;
     gl_Position = projectionMatrix * mv;
@@ -493,7 +725,7 @@ const linesFragment = /* glsl */ `
 `;
 
 /** The cages' edges: the near ones always, the far ones as the fill reaches them. */
-function LatticeLines({ geometry, elapsed }: { geometry: BufferGeometry; elapsed: () => number }) {
+function LatticeLines({ geometry, elapsed, cut }: { geometry: BufferGeometry; elapsed: () => number; cut?: () => number }) {
   const scene = useThree((state) => state.scene);
   const material = useMemo(() => new ShaderMaterial({
     vertexShader: linesVertex,
@@ -504,6 +736,7 @@ function LatticeLines({ geometry, elapsed }: { geometry: BufferGeometry; elapsed
     uniforms: {
       elapsed: { value: -1 },
       fadeTime: { value: FADE_S },
+      cutOpacity: { value: 1 },
       fogColor: { value: new Color(FOG) },
       fogNear: { value: 0 },
       fogFar: { value: 1 },
@@ -512,6 +745,7 @@ function LatticeLines({ geometry, elapsed }: { geometry: BufferGeometry; elapsed
   useEffect(() => () => material.dispose(), [material]);
   useFrame(() => {
     material.uniforms.elapsed.value = elapsed();
+    material.uniforms.cutOpacity.value = cut?.() ?? 1;
     if (scene.fog instanceof Fog) {
       material.uniforms.fogNear.value = scene.fog.near;
       material.uniforms.fogFar.value = scene.fog.far;

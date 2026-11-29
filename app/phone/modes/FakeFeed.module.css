@@ -251,3 +251,30 @@
 .root .actionGhost {
   color: var(--dim);
 }
+
+.intro form {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+}
+
+.intro label {
+  font: 400 14px / 1.35 var(--font-mono);
+}
+
+.name {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid rgb(255 255 255 / 70%);
+  border-radius: 0;
+  background: #000;
+  color: #fff;
+  font: 400 16px / 1 var(--font-mono); /* 16px keeps iOS from zooming in */
+  text-align: center;
+}
+
+.name:focus-visible {
+  outline: 1px solid #fff;
+  outline-offset: 3px;
+}

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useBetta } from "@/hooks/useBetta";
 import { getPlayerId, shortTag } from "@/lib/playerId";
-import type { ClientToServer, Hello, Steer } from "@/lib/protocol";
+import { DARK_MS, WAKE_TEXT, wakeTypedAfter, type ClientToServer, type Hello, type Steer } from "@/lib/protocol";
 import { WaterBackdrop } from "@/app/_components/PaintedWater";
 import { unlockAudio } from "@/app/_components/sound";
 import { BettaCard } from "./card/BettaCard";
@@ -12,6 +12,7 @@ import { FakeFeed } from "./modes/FakeFeed";
 import { LookAround } from "./LookAround";
 import { Cell } from "./Cell";
 import { Helper } from "./Helper";
+import { WakeModal } from "./WakeModal";
 import styles from "./phone.module.css";
 
 export function Phone({ room, socketUrl }: { room: string; socketUrl: string | null }) {
@@ -34,12 +35,31 @@ export function Phone({ room, socketUrl }: { room: string; socketUrl: string | n
   );
   const sendSteer = useCallback((steer: Steer) => socket.current?.emit("steer", steer), [socket]);
   const cardDue = useAfter(me?.openUntil ?? null);
+  // The wake's question comes once the projection has typed its last line, and stays until tapped (once a round).
+  const [answered, setAnswered] = useState<string | null>(null);
+  const goAt = state?.stage === "grid" && state.wake?.beat === "go" ? state.wake.at - clockOffset : null;
+  const asked = useAfter(goAt === null ? null : goAt + wakeTypedAfter(WAKE_TEXT.go) + QUESTION_AFTER_MS);
+  // As the feed ends: "you're all caught up!", then dark, then the betta shows here and on the projection at once.
+  const revealAt = me?.revealAt == null ? null : me.revealAt - clockOffset;
+  const darkened = useAfter(revealAt === null ? null : revealAt - DARK_MS);
+  const revealed = useAfter(revealAt);
 
   if (rejected) return <Centered>{rejected}</Centered>;
   if (!me || !state) return <Centered dim>Connecting to the tank…</Centered>;
 
+  const waiting = state.stage === "input" || state.stage === "born";
+  // Done: the feed stays under "you're all caught up!" (FakeFeed shows it), then black, then the betta.
+  if (waiting && me.done && darkened) {
+    const veil = revealed ? null : <WakeModal kind="dark" />;
+    // Without a seat there is no cell to show: the water, until the grid.
+    return <>{me.slot === null || !me.genome
+      ? <LookAround />
+      : <Cell state={state} me={me} slot={me.slot} clockOffset={clockOffset} locked
+          onPush={() => {}} onLook={() => {}} />}{veil}</>;
+  }
+
   // Late arrivals do their own feed even after the shared round has advanced.
-  if (me.phase === "input" || state.stage === "input" || state.stage === "born") {
+  if (me.phase === "input" || waiting) {
     return (
       <FakeFeed
         key={`${state.roundId}:${me.id}`}
@@ -58,11 +78,23 @@ export function Phone({ room, socketUrl }: { room: string; socketUrl: string | n
 
   if (state.stage === "grid" && me.genome) {
     const push = () => socket.current?.emit("effort", { amount: 1 });
+    const beat = state.wake?.beat;
+    // The glass waits for the wake: until the question has been answered.
+    const locked = !!state.wake && (beat !== "go" || answered !== state.roundId);
+    const modal = beat === "go" && asked && answered !== state.roundId
+        ? <WakeModal kind="question" onTap={() => {
+            setAnswered(state.roundId);
+            push();
+            navigator.vibrate?.(8);
+          }} />
+        : null;
     // Out of the cell (or never had one): help break the others'.
-    if (me.broken || me.slot === null) {
-      return <Helper state={state} me={me} onPush={push} onHelp={(slot) => socket.current?.emit("help", { slot })} />;
-    }
-    return <Cell state={state} me={me} slot={me.slot} onPush={push} />;
+    const view = me.broken || me.slot === null
+      ? <Helper state={state} me={me} clockOffset={clockOffset} onPush={locked ? () => {} : push}
+          onHelp={(slot) => socket.current?.emit("help", { slot })} />
+      : <Cell state={state} me={me} slot={me.slot} clockOffset={clockOffset} locked={locked}
+          onPush={push} onLook={(look) => socket.current?.emit("look", look)} />;
+    return <>{view}{modal}</>;
   }
 
   if (state.stage === "open" && me.genome && cardDue) {
@@ -76,6 +108,9 @@ export function Phone({ room, socketUrl }: { room: string; socketUrl: string | n
   // The lobby, and any moment in between: just the water to look around in.
   return <LookAround />;
 }
+
+/** After the projection's last line is typed, the phone waits this long before asking. */
+const QUESTION_AFTER_MS = 2500;
 
 function Centered({ children, dim }: { children: React.ReactNode; dim?: boolean }) {
   return (

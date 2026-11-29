@@ -16,11 +16,13 @@ const GRAY = { hue: 0, saturation: 0, finLength: 0.65, pattern: 0, seed: 0, fill
  * Fish i fades in once `elapsed()` (seconds since the grid started filling)
  * passes `delays[i]`; the fade itself runs in the material (bettaMaterial.ts).
  */
-export function GridFillerFish({ centers, delays, elapsed, size }: {
+export function GridFillerFish({ centers, delays, elapsed, size, hidden }: {
   centers: [number, number, number][];
   delays: number[];
   elapsed: () => number;
   size: number;
+  /** Read every frame: the one placeholder not drawn (it broke out and swims on its own), or -1. */
+  hidden?: () => number;
 }) {
   const bodies = useRef<InstancedMesh>(null);
   const fins = useRef<InstancedMesh>(null);
@@ -57,6 +59,7 @@ export function GridFillerFish({ centers, delays, elapsed, size }: {
     const time = clock.elapsedTime;
     membrane.time.value = time * 4.1;
     skin.uniforms.bettaElapsed.value = membrane.uniforms.bettaElapsed.value = elapsed();
+    const gone = hidden?.() ?? -1;
     centers.forEach(([x, y, z], i) => {
       const phase = i * 2.39996 + time * (0.45 + (i % 5) * 0.08);
       const facing = i % 2 === 0 ? 1 : -1;
@@ -70,7 +73,7 @@ export function GridFillerFish({ centers, delays, elapsed, size }: {
         (facing === 1 ? 0 : Math.PI) + Math.cos(phase) * 0.34,
         facing * (0.18 + Math.sin(phase * 1.3) * 0.12),
       );
-      transform.scale.setScalar(size);
+      transform.scale.setScalar(i === gone ? 0 : size);
       transform.updateMatrix();
       bodyMesh.setMatrixAt(i, transform.matrix);
       finMesh.setMatrixAt(i, transform.matrix);

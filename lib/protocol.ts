@@ -65,7 +65,25 @@ export type PlayerView = {
   broken: boolean;
   /** Grid stage, once out (or without a cell): the slot whose glass their taps go to. */
   helping: number | null;
+  /** Grid stage: looking around cracked this player's glass on its own (STIR_TAPS of effort). */
+  stirred: boolean;
+  /**
+   * Server epoch ms this visitor's grown betta shows, on the projection and on
+   * their phone at once: their feed ended CAUGHT_MS + DARK_MS before. Null until it ends.
+   */
+  revealAt: number | null;
 };
+
+/**
+ * A visitor's feed ends: their phone says "you're all caught up!" (CAUGHT_MS),
+ * goes black (DARK_MS), then their betta grows in its cell on the projection
+ * and shows on the phone at the same moment (`revealAt`), both in their neon
+ * colour for REVEAL_GLOW_MS. The room moves on to `born` REVEAL_HOLD_MS after the last reveal.
+ */
+export const CAUGHT_MS = 4000;
+export const DARK_MS = 3000;
+export const REVEAL_GLOW_MS = 5000;
+export const REVEAL_HOLD_MS = 6000;
 
 export type SessionState = {
   roundId: string;
@@ -81,7 +99,57 @@ export type SessionState = {
   fillAt: number | null;
   /** Player count the grid layout is built for: createGridLayout(gridSize). */
   gridSize: number;
+  /** Grid stage: the wake-up before the glass can be tapped (WAKE_BEATS), null in every other stage. */
+  wake: Wake | null;
 };
+
+/**
+ * The start of the grid stage, before anyone can tap. The only words in the
+ * work, all lowercase: most on the phones, one line on the projection.
+ * (The phone's "you're all caught up!" comes earlier, as each feed ends.)
+ *
+ *   enter   phone: its own cell from outside, then the camera swims in through
+ *           the glass and turns to face the room
+ *   look    phone: "look around." Looking around shakes the cell on the
+ *           projection, and enough of it cracks the glass by itself
+ *   escape  a grey placeholder breaks out by itself and swims to the nearest
+ *           visitor's glass (on the projection and on the phones that see it)
+ *   go      projection: "inside your grid, all you can do is tap." Phone, once
+ *           that line is typed: "why not break it?" until tapped
+ *
+ * Taps count from `go`, and the GRID_MS deadline starts there.
+ */
+export const WAKE_BEATS = ["enter", "look", "escape", "go"] as const;
+export type WakeBeat = (typeof WAKE_BEATS)[number];
+export type Wake = {
+  beat: WakeBeat;
+  /** Server epoch ms the beat started. */
+  at: number;
+  /** look/escape: share of the seated, connected visitors whose glass has cracked on its own (0–1). */
+  pressure: number;
+};
+export const WAKE_TEXT = {
+  caught: "you\u2019re all caught up!",
+  name: "what is your name?",
+  look: "look around.",
+  go: "inside your grid, all you can do is tap.",
+  question: "why not break it?",
+} as const;
+/** How long each timed beat lasts. `look` ends on the room (below); `go` lasts until the walls are down. */
+export const WAKE_BEAT_MS: Partial<Record<WakeBeat, number>> = {
+  enter: 7000,
+  escape: 8000,
+};
+export const LOOK_MIN_MS = 12_000;
+export const LOOK_MAX_MS = 24_000;
+export const LOOK_PRESSURE = 0.5;
+/** Degrees of looking around (yaw and pitch, summed) before a visitor's glass cracks, once they face it again. */
+export const LOOK_CRACK_DEG = 240;
+/** The projection types its line one letter at a time. */
+export const WAKE_TYPE_DELAY_MS = 600;
+export const WAKE_CHAR_MS = 95;
+/** When a line has been typed out, from its beat's start. */
+export const wakeTypedAfter = (text: string) => WAKE_TYPE_DELAY_MS + text.length * WAKE_CHAR_MS;
 
 export type Hello =
   | { role: "phone"; room: string; playerId: string }
@@ -109,12 +177,17 @@ export type ClientToServer = {
   /** Born stage: send my betta from the phone to the screen. */
   release: () => void;
   steer: (steer: Steer) => void;
+  /** Grid stage, inside the cell: where the phone looks (useDeviceLook degrees), ~10Hz while it moves. */
+  look: (look: Look) => void;
 };
+
+export type Look = { yaw: number; pitch: number };
 
 export type ServerToClient = {
   state: (state: SessionState) => void;
   reaction: (reaction: Reaction) => void;
   steer: (steer: Steer & { playerId: string }) => void;
+  look: (look: Look & { playerId: string }) => void;
   rejected: (reason: { reason: string }) => void;
 };
 
@@ -126,6 +199,8 @@ export const FEED_MS = 45_000;
  */
 export const GRID_MS = 60_000;
 export const TAPS_PER_PLAYER = 30;
+/** A glass that cracked from looking around starts with this much effort (one crack line). */
+export const STIR_TAPS = TAPS_PER_PLAYER / 6;
 export const DEFAULT_ROOM = "betta";
 
 /**

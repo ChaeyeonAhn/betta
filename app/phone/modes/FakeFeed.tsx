@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BANNER_MS, NOTICES, POSTS, noticeSchedule, type CardAction, type Notice } from "@/lib/feed";
-import { FEED_MS, type ClientToServer, type FeedEvent } from "@/lib/protocol";
+import { BANNER_MS, NOTICES, POSTS, feedPage, noticeSchedule, personalize, type CardAction, type Notice } from "@/lib/feed";
+import { FEED_MS, WAKE_TEXT, type ClientToServer, type FeedEvent } from "@/lib/protocol";
 import { loadSound, playSound } from "@/app/_components/sound";
+import { WakeModal } from "../WakeModal";
 import styles from "./FakeFeed.module.css";
 
 type Banner = { notice: Notice; key: string; at: number };
@@ -15,6 +16,17 @@ const MIN_DWELL_MS = 300;
 const DWELL_SLICE_MS = 1500;
 const MORE_PX = 1200;
 const TAP_SOUND = "/audio/bubbles/bubble-cluster-phone.mp3";
+/** The name the visitor gives before the feed; notices use it. Kept on this phone only. */
+const NAME_KEY = "betta-name";
+const NAME_MAX = 20;
+
+function readName() {
+  try {
+    return localStorage.getItem(NAME_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
 
 const BANNERS: Banner[] = noticeSchedule(FEED_MS, 30).map((at, i) => ({
   notice: NOTICES[i % NOTICES.length],
@@ -51,12 +63,23 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, clockOffset, do
   const [posted, setPosted] = useState(() => savedEvents.some((event) => event.kind === "post"));
   const [over, setOver] = useState(false);
   const [startRequested, setStartRequested] = useState(false);
+  const [name, setName] = useState(readName);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const scrollRef = useRef<HTMLElement>(null);
   const activeBanners = useRef(new Map<string, Banner>());
   const [feedEnd] = useState(() => new EventTarget());
   const tapX = useRef<number | null>(null);
   const deadline = startedAt === null ? null : startedAt + FEED_MS;
+  const ownName = name.trim();
+  const start = () => {
+    if (!ownName) return;
+    try {
+      localStorage.setItem(NAME_KEY, ownName);
+    } catch {
+      // The name still works for this visit.
+    }
+    setStartRequested(true);
+  };
   const active = deadline !== null && !done && !over;
   const serverTime = useCallback(() => Date.now() + clockOffset, [clockOffset]);
 
@@ -179,9 +202,9 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, clockOffset, do
     changeCard(null);
   };
 
-  const [pages, setPages] = useState(3);
+  const [pages, setPages] = useState(2);
   const feed = useMemo(() => Array.from({ length: pages }, (_, page) =>
-    POSTS.map((post) => ({ ...post, key: `${post.id}-${page}` })),
+    feedPage(page).map((post) => ({ ...post, key: `${post.id}-${page}` })),
   ).flat(), [pages]);
 
   const like = (post: FeedPost) => {
@@ -189,7 +212,7 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, clockOffset, do
     pop();
     setLiked((set) => new Set(set).add(post.key));
   };
-  const cardContent = active ? card?.notice.card : undefined;
+  const cardContent = active && card ? personalize(card.notice, ownName).card : undefined;
 
   return (
     <div className={styles.root}>
@@ -239,7 +262,7 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, clockOffset, do
             {banners.slice(0, 3).map((banner) => (
               <div key={banner.key} className={styles.banner}>
                 <button className={styles.bannerBody} onClick={() => selectBanner(banner, "tap")}>
-                  <span>{banner.notice.text}</span>
+                  <span>{personalize(banner.notice, ownName).text}</span>
                 </button>
                 <button className={styles.bannerClose} aria-label="Dismiss" onClick={() => selectBanner(banner, "ignore")}>
                   ×
@@ -278,12 +301,16 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, clockOffset, do
           aria-labelledby="feed-intro-title"
           onCancel={(event) => event.preventDefault()}
         >
-          <h1 id="feed-intro-title">Do whatever you want!</h1>
-          <button autoFocus disabled={!connected || startRequested} onClick={() => setStartRequested(true)}>
-            OK
-          </button>
+          <form onSubmit={(event) => { event.preventDefault(); start(); }}>
+            <label id="feed-intro-title" htmlFor="feed-name">{WAKE_TEXT.name}</label>
+            <input id="feed-name" className={styles.name} value={name} maxLength={NAME_MAX} autoComplete="given-name"
+              enterKeyHint="go" autoFocus onChange={(event) => setName(event.target.value)} />
+            <button type="submit" disabled={!connected || startRequested || !ownName}>ok</button>
+          </form>
         </dialog>
       )}
+      {/* The moment the 45 seconds are up (before the server has even heard), until the phone goes dark. */}
+      {(over || done) && <WakeModal kind="caught" />}
     </div>
   );
 }

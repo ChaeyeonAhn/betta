@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useBetta } from "@/hooks/useBetta";
-import type { AdminCommand, Hello, Reaction, SessionState } from "@/lib/protocol";
+import { creak } from "@/app/_components/chimes";
+import type { AdminCommand, Hello, Look, Reaction, SessionState } from "@/lib/protocol";
 import { ProjectionControls, useProjectionScale } from "./ProjectionControls";
 import { Landing } from "./Landing";
 import { WaterBackdrop } from "@/app/_components/PaintedWater";
@@ -12,10 +13,14 @@ import { preloadGridReactions, REACTION_MS, type GridReactionEvent } from "./sce
 import { Open } from "./scenes/Open";
 import { STAGE_H, STAGE_W, type GridHandoff } from "./scenes/gridLayout";
 import { useAmbience } from "./useAmbience";
+import { useWakeAudio } from "./useWakeAudio";
 import styles from "./screen.module.css";
 
 const GRID_FADE_MS = 2200;
 const MAX_REACTIONS = 240;
+/** A phone turning this many degrees between two samples makes its cell creak; one creak at a time in the room. */
+const CREAK_DEG = 12;
+const CREAK_GAP_MS = 320;
 
 type Props = {
   room: string;
@@ -66,6 +71,27 @@ export function Screen({ room, adminKey, socketUrl }: Props) {
   }, [oldestReaction]);
   // The tank hum runs under every stage, from the lobby on.
   useAmbience(true);
+  useWakeAudio(state, clockOffset);
+
+  // Grid stage: where each phone looks, for its cell to shake; a hard turn creaks.
+  const looks = useRef(new Map<string, Look>());
+  useEffect(() => {
+    const connection = socket.current;
+    if (!connection) return;
+    let creakAt = 0;
+    const receive = ({ playerId, yaw, pitch }: Look & { playerId: string }) => {
+      const prev = looks.current.get(playerId);
+      looks.current.set(playerId, { yaw, pitch });
+      if (!prev) return;
+      const turn = Math.abs(yaw - prev.yaw) + Math.abs(pitch - prev.pitch);
+      const now = performance.now();
+      if (turn < CREAK_DEG || turn > 90 || now - creakAt < CREAK_GAP_MS) return;
+      creakAt = now;
+      creak(Math.min(1, (turn - CREAK_DEG) / 30));
+    };
+    connection.on("look", receive);
+    return () => { connection.off("look", receive); };
+  }, [hello, socket, socketUrl]);
 
   useEffect(() => {
     // A fresh connected lobby snapshot arms the next dive. Reconnecting alone
@@ -80,18 +106,26 @@ export function Screen({ room, adminKey, socketUrl }: Props) {
 
   useEffect(() => {
     const send = (command: AdminCommand) => socket.current?.emit("admin", command);
+    // By physical key (event.code), so a Korean (or any other) input mode doesn't turn R into ㄱ.
     const onKey = (event: KeyboardEvent) => {
       if (event.repeat) return;
-      if (event.key === "h" || event.key === "H") {
+      if (event.code === "KeyH") {
         setHud((value) => !value);
         event.preventDefault();
         return;
       }
-      if (event.target instanceof HTMLElement && event.target.closest("input, button, summary")) return;
-      if (event.key === " " && event.shiftKey && state?.stage === "input") send({ cmd: "goto", stage: "born" });
-      else if (event.key === " " || event.key === "ArrowRight") send({ cmd: "next" });
-      else if (event.key === "r" || event.key === "R") send({ cmd: "reset" });
-      else if (event.key === "p" || event.key === "P") send({ cmd: "prune" });
+      const advance = event.code === "Space" || event.code === "ArrowRight";
+      // A control in the size panel keeps focus after a click. Space and → still advance (and
+      // let go of it, so its keyup can't press "Initial setup"); the arrow and letter keys stay its own.
+      const control = event.target instanceof HTMLElement ? event.target.closest("input, button, summary") : null;
+      if (control) {
+        if (event.code !== "Space") return;
+        (control as HTMLElement).blur();
+      }
+      if (event.code === "Space" && event.shiftKey && state?.stage === "input") send({ cmd: "goto", stage: "born" });
+      else if (advance) send({ cmd: "next" });
+      else if (event.code === "KeyR") send({ cmd: "reset" });
+      else if (event.code === "KeyP") send({ cmd: "prune" });
       else return;
       event.preventDefault();
     };
@@ -149,6 +183,7 @@ export function Screen({ room, adminKey, socketUrl }: Props) {
           <div key={gridState.roundId} className={styles.gridLayer} data-leaving={!caged && openReady}
             style={{ animationDuration: `${GRID_FADE_MS}ms` }}>
             <Grid state={gridState} clockOffset={clockOffset} handoff={handoff.current} leaving={!caged && openReady}
+              looks={looks.current}
               reactions={caged ? reactions.filter(({ roundId }) => roundId === gridState.roundId) : undefined} />
           </div>
         )}

@@ -4,6 +4,7 @@
 > v2.3 (11/27): the lobby is a landing page: white pool room, a heavy one-line title, a small join QR with the joined count under it, and SNS icons floating on the water that the camera dives past (§2-6).
 > v2.4 (11/29) moves creation onto the projection. Each visitor uses the phone as a full-height feed, and their fish grows up in its own cell (§2-3).
 > v2.5 (11/29): new players drop into the landing pool with a splash; feed reactions (scrolling included) rise slowly out of the top of the frame; the placeholder fill and camera pull-back are back in `born`; each cell breaks on its own and freed bettas help the others (§2-3c); the open tank picks every betta up where the grid left it and is steered by tilting the phone; any meeting leaves colour at once (§2-4).
+> v2.6 (11/29): **the reveal and the wake** (§2-3d). The phone asks your name first and the feed's notifications use it; the feed has 45 posts. When your feed ends: "you’re all caught up!", black, then your betta shows on the projection and on your phone at the same moment, its cube in a neon colour of its own. The grid then opens with a reason to break out: you swim into your cell and look around, which shakes your cell and cracks its glass by itself; a grey placeholder breaks out on its own (seen on the phones too); then the projection's one line, "inside your grid, all you can do is tap.", and phones ask "why not break it?". All lowercase.
 > Sources: pitch deck (Team3_ChaeyeonAhn_FinalProject.pdf), Notion "Final Project idea / plan" (latest), "Betta project" and "Summary" (latest wins where they overlap).
 > Goal: **a skeleton demo of the full flow by 11/23.** Everything from joining to the shared tank must run end to end over sockets. Visuals can stay rough.
 
@@ -17,7 +18,7 @@
 | Ending | **None for the tank.** `open` is the exhibition loop: late visitors join, and the bettas of visitors who left fade out (§1-1). **Each visitor** steers for 90s, then their phone shows a **betta card** to save or share; their betta stays in the tank. |
 | 11/23 scope | Full flow skeleton. Intro video and sound are left as slots. |
 | Hosting | **Cloud.** Next.js → Vercel (`betta-sigma.vercel.app`), socket server → **EC2 Seoul** (`3-37-110-43.sslip.io`, Caddy HTTPS). Railway was dropped because KAIST DNS can't resolve `*.up.railway.app`. Local dev still works (`pnpm dev`, `dev:mobile`, `dev:tunnel`). The socket URL comes from runtime env (`SOCKET_URL`). The join QR is the static `public/qr-code.svg`: regenerate it when the phone URL changes (`PUBLIC_URL` is no longer read). |
-| Projection | **Fixed 1920 × 602 stage** (about 3.2 : 1). `Screen.tsx` letterboxes it into the window. Just under the display, outside it: the player count (`online/total`) and a "Projection size" panel for width and height, in the work's black-and-white mono style. `H` hides both. No other text. |
+| Projection | **Fixed 1920 × 602 stage** (about 3.2 : 1). `Screen.tsx` letterboxes it into the window. Just under the display, outside it: the player count (`online/total`) and a "Projection size" panel for width and height, in the work's black-and-white mono style. `H` hides both. No other text, **except the wake's one typed line** (§2-3d): the only words the projection ever shows. |
 | Visitor-facing copy | **English.** |
 
 ## 1. Experience flow = state machine
@@ -32,10 +33,10 @@ lobby ──▶ input ──▶ born ──▶ grid ──▶ open ⟲ (no end)
 | `lobby` | Landing (`app/screen/Landing.tsx`): white pool room, "SCAN TO DIVE INTO THE BETTA PROJECT", the join QR, the joined count; SNS icons float on the water (§2-6). `next` dives the camera into the water | No words: turn the phone to look around the water; a rocking-phone icon every 3s | Admin key |
 | `input` | After the dive, a room-wide lattice with one grey fry per participating phone. An action produces an icon at that fish. Each completed adult stays in its cell. | Square invitation over a full-height feed. OK starts that visitor’s 45 seconds. The finished feed stays visible. | When the connected participants finish, hold the adults in `born`. |
 | `born` | Everyone is grown: grey placeholder bettas fade into every other cell while the camera pulls back to 2.2× (14s), the full grid holds (8s), then the camera eases back in | Completed visitors see their feed. Later arrivals finish their own feed. | Auto after fill + hold, or admin advance → `grid` |
-| `grid` | The same cages, no gauge (a tapping-finger icon only). Each cell cracks with taps and breaks on its own; its betta swims out to the glass of the cell its visitor helps | Inside the cell, tap the front glass. Once out: the helped cell's glass seen from outside; tap to crack it, tilt hard (or swipe) to move to the next closed cell | Last cell broken, or the 60s grid timer |
+| `grid` | **Wake first** (§2-3d): cells shaking as visitors look around, a grey placeholder breaking out, one small typed line. Then the same cages, no gauge (a tapping-finger icon only). Each cell cracks with taps and breaks on its own; its betta swims out to the glass of the cell its visitor helps | Wake: own cell from outside, swim in, look around, then a "why not break it?" modal whose tap is the first on the glass. Inside the cell, tap the front glass. Once out: the helped cell's glass seen from outside; tap to crack it, tilt hard (or swipe) to move to the next closed cell | Last cell broken, or the 60s grid timer (which starts at the wake's last line) |
 | `open` | The grid stays as it was until the open tank has drawn its first frame, then fades away (2.2s) over it; each betta swims on from exactly where the grid showed it (in its cell, or wherever it had swum to) in one 3D tank; a steering icon until every phone shows its card | Tilt console for 90s: tilt to steer, a dot in a ring shows the tilt like a spirit level; tap = recalibrate. Then the betta card (Save / Share) | None (admin reset only) |
 
-Admin keys on `/screen` (only with `?key=<ADMIN_KEY>` when the server has one; shown nowhere): `Space`/`→` next stage, `Shift+Space` skip `input` to `born`, `R` reset, `P` drop disconnected phones, `H` hide the player count and size panel. `main[data-stage]` carries the stage for tests.
+Admin keys on `/screen` (only with `?key=<ADMIN_KEY>` when the server has one; shown nowhere): `Space`/`→` next stage (in `grid`, first the wake's next beat), `Shift+Space` skip `input` to `born`, `R` reset, `P` drop disconnected phones, `H` hide the player count and size panel. `main[data-stage]` carries the stage for tests.
 
 ### 1-1. Endless open: joining and leaving
 
@@ -108,9 +109,38 @@ The server keeps each visitor’s seat, start time and feed events for the round
 - **Inside the cell, on the phone** (`app/phone/Cell.tsx`, `GridTank` `pov`, `useDeviceLook.ts`): while the walls can be pushed, the phone renders the same lattice and occupied slots from inside its own cell, without its own fish. The betta faces **out of the grid, toward the room**, so turning the phone right looks toward −x: the cells to its left on the projection, as a fish looking back at the room would see them. Yaw is a full turn (behind it, the grid goes on), pitch ±70°, both relative to how the phone was held at first; without a sensor (desktop, plain http) dragging looks around. The water shader follows the turning camera (`PaintedWater` `followCamera`), so the sea continues all round.
 - **born · the fill** (`GridTank` `buildGrid`, `GridFillerFish`, `ProjectionCamera`): once every connected visitor is done, the server sets `fillAt` and the deadline `fillAt + FILL_MS (14s) + FILL_HOLD_MS (8s)`. Placeholders fade into the empty cells in view first, then the camera pulls back to 2.2× and each cube fills as it comes into frame (their cage lines fade in with them; the cages near the resting frame are there from the start). After the hold the camera eases back in for `grid`.
 - **Grid, cell by cell** (server `breakCell`, `GridTank` `FreeBetta`, `app/phone/Helper.tsx`): each grown betta with a seat has a cell to break at `TAPS_PER_PLAYER` (30) taps; no leak. A tap goes to the visitor's own glass, or once they are out (`broken`, or a late visitor with no seat) to the cell they are `helping`. On a break the server points the owner and that cell's helpers at the nearest closed cell. On the projection a broken cell loses its front edges and cracks, and its betta swims out to a spot in front of the helped cell's glass (`helperSpot`, spread by id). On the phone, the Helper view looks at the helped cell from outside (with its cracks); a hard tilt (60% of the range, re-armed when level) or a swipe moves to the nearest closed cell that way (`help { slot }`), and chevrons show where there is one. The tank opens when the last cell breaks, or after 60s.
-- **Icons, not words** (`app/_components/Hint.tsx`): a white-line icon fades in every 3s and acts out what to do: `turn` (phone rocking: lobby, inside the cell), `tap` (finger: grid, phone and projection), `steer` (dot circling a ring: open on the projection).
+- **Icons, not words** (`app/_components/Hint.tsx`): a white-line icon fades in every 3s and acts out what to do: `turn` (phone rocking: lobby, inside the cell, the wake's look on the projection), `tap` (finger: grid, phone and projection), `steer` (dot circling a ring: open on the projection). An icon shows only while its action is due. The wake's words are the one exception (§2-3d).
 - **open** (`Open.tsx`, `WaterTank.tsx`, `waterCurrent.ts`, `app/phone/controls/TiltConsole.tsx`, `app/phone/useTilt.ts`): **the handoff**: `Screen.tsx` keeps the same grid element (same canvas, nothing reloads) over the open tank. The grid's freed bettas write where they show on the projection and how big into a shared map (`GridHandoff`); the open tank starts each betta there (or at its cell's centre), at the depth that keeps its size, and holds everyone still until it has drawn its first frames (`onReady`). Only then does the grid drop its water, its bettas fade out (0.7s) over their open-tank copies and its cages fade away (2.2s), so nothing jumps back to its cell. **Tilt steering**: however the phone is held when the console opens is level; right edge down → right, top edge away → down, toward you → up, full at 24°, dead zone 12%. `useTilt` reads the direction of "up" in the phone's frame (not raw beta/gamma, which flip when upright). The console shows a dot in a ring like a spirit level, and the chevron on the side it leans to lights up; a tap recalibrates (and grants iOS motion access); without a sensor, dragging the ring steers. −1…1 at ~20Hz, the strongest force. Late bettas enter from a side edge.
 - **Betta card** (`app/phone/card/`): 90s after a visitor enters `open` (`openUntil`), the tilt console is replaced by their card. A hidden canvas renders the betta once (`CardSnapshot`), `composeCard` draws a 1080 × 1350 PNG (black, white lines, the betta, tag, date, trait lines from `traits.ts`). Save downloads it; Share uses the Web Share API with the file (on iOS Save also goes through the share sheet, which has "Save Image"). Same card for A and B.
+
+### 2-3d. The reveal and the wake: a reason to break the grid
+
+The phone and the projection keep one timeline. **Every word is lowercase**, and words only explain: an action's icon appears only when that action is due.
+
+**Before the feed** (`FakeFeed`): "what is your name?" (kept on the phone, `localStorage`); notifications then use it (`NOTICES` `{name}`, `personalize()`). The feed scrolls through 45 posts, each page in an order of its own (`feedPage`).
+
+**The reveal, per visitor** (`PlayerView.revealAt`, set by the server when the feed ends):
+
+| time | Phone | Projection |
+| --- | --- | --- |
+| feed ends | "you’re all caught up!" over the feed, at once (a modal that can't be closed) | their fry, still grey |
+| + `CAUGHT_MS` (4s) | black | |
+| + `DARK_MS` (3s) = `revealAt` | their own cell from outside, the betta in it; the cube's every edge and the phone's edges glow in their neon colour for `REVEAL_GLOW_MS` (5s) | the fry grows into the adult (about 2s), its cube's every edge in the same neon (`neonColor`: by seat, golden-ratio hues from a start the round picks, so no two match) |
+
+The room moves on to `born` `REVEAL_HOLD_MS` (6s) after the last reveal. Phones keep their cell from outside through `born`.
+
+**The wake, at the start of `grid`** (`SessionState.wake`, beats `WAKE_BEATS`, timings `WAKE_BEAT_MS`, server tick; `Space` steps them):
+
+| beat | Projection | Phone | Ends |
+| --- | --- | --- | --- |
+| `enter` | camera back in from `born` | its cell from outside, then (after 1.5s) the camera swims in through the glass and turns round to face the room (`PovCamera` `enterAt`); the look recentres there | 7s |
+| `look` | `turn` icon. Each cell shakes as its visitor turns (`look` relay → `VisitorCell` spring, ±6% of a cell, the way the fish turned); a hard turn creaks. The view trembles with the room's pressure; a pressure drone (`03-pressure.mp3`) swells | "look around." (small, then gone), `turn` icon; turning sends `look` (~10Hz). After `LOOK_CRACK_DEG` (240°) of looking around, the glass cracks by itself the moment the visitor faces it again (`stirred`, `STIR_TAPS` = one crack line), with a tick and a vibration | ≥ `LOOK_PRESSURE` (half) of the seated, connected visitors cracked and ≥ `LOOK_MIN_MS` (12s), or `LOOK_MAX_MS` (24s) |
+| `escape` | the empty front cell nearest the middle cracks over 1.6s (ticks), gives way (shatter, its front edges go), and its grey placeholder (`Escape`, a `FreeBetta` drawn grey) swims to the glass of the nearest closed visitor cell and stays there as the example | the same breakout, from inside the cell: every phone builds every front cell, so the visitor it swims to sees it arrive at their glass | 8s |
+| `go` | types "inside your grid, all you can do is tap." small at the bottom centre (95ms a letter), holds 8s, then the `tap` icon | once that line is typed (+2.5s): "why not break it?" (no icon) until tapped; that tap is the first on the glass, and the `tap` icon comes after | taps count once answered; the `GRID_MS` deadline starts at `go` |
+
+- **Sound** (`app/_components/chimes.ts`, Tone.js on the page's shared `AudioContext`): each typed letter is a soft FM bell, low (C4–C5, the last G3) and through a 1.3kHz low-pass; glass ticks, the shatter and the creak are synthesised too. `useWakeAudio.ts` runs the drone and the projection's ticks.
+- **Phone modals** (`WakeModal`): `caught`, `dark`, `question`, mono 14px.
+- Late visitors with no cell (Helper) see the breakout; their taps also wait for the question.
 
 ### 2-4. Behaviour in open (built)
 
@@ -132,12 +162,13 @@ The server keeps each visitor’s seat, start time and feed events for the round
 | phone → server | `effort` | `{ amount }` (clamped to 0–3): own cell, or the helped one once out |
 | phone → server | `help` | `{ slot }`: once out, crack this closed cell instead |
 | phone → server → screen | `steer` | `{ x, y }`, relayed with `playerId`; server only relays |
+| phone → server → screen | `look` | `{ yaw, pitch }` (degrees, useDeviceLook) from inside a closed cell in `grid`, relayed with `playerId`; during the wake's `look`/`escape` the server also adds it up and cracks the glass (§2-3d) |
 | screen → server | `hello` | `{ role: "screen", room, adminKey? }` |
 | screen → server | `admin` | `next` / `goto` / `reset` / `prune` |
-| server → all | `state` | `SessionState`: `{ roundId, serverNow, room, stage, players[], effort{total, threshold}, deadline, fillAt, gridSize }` (throttled to 100ms) |
+| server → all | `state` | `SessionState`: `{ roundId, serverNow, room, stage, players[], effort{total, threshold}, deadline, fillAt, gridSize, wake }`; `wake` = `{ beat, at, pressure }` in `grid`, else null (throttled to 100ms) |
 | server → phone | `rejected` | `{ reason }` (wrong room) |
 
-- `players[]`: `{ id, connected, phase, feedStartedAt, done, genome, released, slot, openUntil, effort, broken, helping }`. `effort` = taps on that player's cell (from anyone); `effort.total/threshold` in `SessionState` sum the cells.
+- `players[]`: `{ id, connected, phase, feedStartedAt, done, genome, released, slot, openUntil, effort, broken, helping, stirred, revealAt }`. `effort` = taps on that player's cell (from anyone); `effort.total/threshold` in `SessionState` sum the cells.
 - The server supplies `serverNow` and each player’s `feedStartedAt` so a phone can resume its own clock. `gridSize` controls the front lattice capacity. `fillAt` is the born stage's fill clock (server epoch; the screen subtracts its clock offset), null in every other stage.
 - `phase`: `waiting` / `input` / `caged` / `free` / `fading`. Players can be in different phases because of late joiners.
 

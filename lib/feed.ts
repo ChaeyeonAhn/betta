@@ -46,36 +46,101 @@ export const POSTS: Post[] = [
   { id: "p6", tag: "brag", author: "yuna", text: "Can't believe this is my office today.", hue: 0.14 },
   { id: "p7", tag: "mood", author: "taeho", text: "3am. Still awake.", hue: 0.7 },
   { id: "p8", tag: "friend", author: "dorm 3F", text: "Who took my oat milk", hue: 0.45 },
+  { id: "p9", tag: "brag", author: "minjun", text: "Got the offer!!! Starting in March.", hue: 0.1 },
+  { id: "p10", tag: "friend", author: "doyun", text: "Lost my AirPods in the library again", hue: 0.2 },
+  { id: "p11", tag: "mood", author: "ari", text: "Coffee and nothing else today.", hue: 0.09 },
+  { id: "p12", tag: "brag", author: "sora", text: "First marathon done. 3:58.", hue: 0.05 },
+  { id: "p13", tag: "friend", author: "haneul", text: "Need one more for futsal tonight", hue: 0.35 },
+  { id: "p14", tag: "mood", author: "mina", text: "Cherry blossoms already?", hue: 0.93 },
+  { id: "p15", tag: "brag", author: "jae", text: "Rooftop dinner, no big deal.", hue: 0.12 },
+  { id: "p16", tag: "friend", author: "minseo", text: "Birthday dinner Saturday, you're all invited", hue: 0.97 },
+  { id: "p17", tag: "mood", author: "jiwoo", text: "Some days are just grey.", hue: 0.62 },
+  { id: "p18", tag: "brag", author: "eunbi", text: "Dean's list again.", hue: 0.16 },
+  { id: "p19", tag: "friend", author: "dorm 3F", text: "Found a cat outside the dorm, is it yours?", hue: 0.1 },
+  { id: "p20", tag: "mood", author: "seoyeon", text: "First snow.", hue: 0.55 },
+  { id: "p21", tag: "brag", author: "rio", text: "Signed with a gallery. Opening in May.", hue: 0.85 },
+  { id: "p22", tag: "friend", author: "haneul", text: "Ramen run? 10 min", hue: 0.06 },
+  { id: "p23", tag: "mood", author: "taeho", text: "Overthinking again.", hue: 0.75 },
+  { id: "p24", tag: "brag", author: "luna", text: "Hit 10k followers. love you all", hue: 0.88 },
+  { id: "p25", tag: "friend", author: "doyun", text: "Study group at 7, room 204", hue: 0.58 },
+  { id: "p26", tag: "mood", author: "ari", text: "Missing summer.", hue: 0.13 },
+  { id: "p27", tag: "brag", author: "hana", text: "Our little cabin for the week.", hue: 0.3 },
+  { id: "p28", tag: "friend", author: "dorm 3F", text: "Anyone selling a used bike?", hue: 0.42 },
+  { id: "p29", tag: "mood", author: "mina", text: "Green everywhere.", hue: 0.3 },
+  { id: "p30", tag: "brag", author: "daniel", text: "Business class upgrade, finally.", hue: 0.55 },
+  { id: "p31", tag: "friend", author: "haneul", text: "Karaoke after exams??", hue: 0.85 },
+  { id: "p32", tag: "mood", author: "seoyeon", text: "The sky did that tonight.", hue: 0.03 },
+  { id: "p33", tag: "brag", author: "sora", text: "Pilates every day for 100 days.", hue: 0.92 },
+  { id: "p34", tag: "friend", author: "doyun", text: "Can someone lend me a charger", hue: 0.5 },
+  { id: "p35", tag: "mood", author: "taeho", text: "Quiet train home.", hue: 0.66 },
+  { id: "p36", tag: "brag", author: "jae", text: "Homemade pasta from scratch.", hue: 0.07 },
+  { id: "p37", tag: "friend", author: "minseo", text: "Group photo from last night", hue: 0.8 },
+  { id: "p38", tag: "mood", author: "jiwoo", text: "Fog over the river.", hue: 0.5 },
+  { id: "p39", tag: "brag", author: "minjun", text: "Tokyo, Osaka, Kyoto. Day 6.", hue: 0.98 },
+  { id: "p40", tag: "friend", author: "dorm 3F", text: "Moving out on Sunday, free stuff", hue: 0.24 },
+  { id: "p41", tag: "mood", author: "ari", text: "Can't focus. Going for a walk.", hue: 0.4 },
+  { id: "p42", tag: "brag", author: "yuna", text: "He planned the whole weekend.", hue: 0.9 },
+  { id: "p43", tag: "friend", author: "haneul", text: "Who's going to the festival", hue: 0.18 },
+  { id: "p44", tag: "mood", author: "mina", text: "Blue hour.", hue: 0.63 },
+  { id: "p45", tag: "friend", author: "minseo", text: "Happy birthday to this one", hue: 0.96 },
 ];
 
 const follow = { labels: { accept: "Confirm", decline: "Delete" } } as const;
 
+/**
+ * Notices speak to the visitor by name: `{name}` is replaced with what they
+ * typed before the feed (personalize()).
+ */
 export const NOTICES: Notice[] = [
-  { id: "n1", tag: "friend", text: "jiwoo: are you coming tonight?", card: { title: "jiwoo", body: "are you coming tonight?", actions: ["reply"] } },
-  { id: "n2", tag: "self", text: "3 people liked your post" },
+  { id: "n1", tag: "friend", text: "jiwoo: {name}, are you coming tonight?", card: { title: "jiwoo", body: "{name}, are you coming tonight?", actions: ["reply"] } },
+  { id: "n2", tag: "self", text: "{name}, 3 people liked your post" },
   { id: "n3", tag: "stranger", text: "user_8841 requested to follow you", card: { title: "user_8841", body: "0 mutual friends", actions: ["accept", "decline"], ...follow } },
   { id: "n4", tag: "brag", text: "hana posted a new photo", card: { title: "hana", body: "Lisbon, day 2.", actions: ["like"], photo: true } },
   { id: "n5", tag: "friend", text: "dorm 3F: 12 new messages", card: { title: "dorm 3F", body: "12 new messages", actions: ["reply"] } },
-  { id: "n6", tag: "stranger", text: "unknown.fish wants to send you a message", card: { title: "unknown.fish", body: "Message request", actions: ["accept", "decline"] } },
-  { id: "n7", tag: "self", text: "Your story got 41 views" },
+  { id: "n6", tag: "stranger", text: "unknown.fish wants to send you a message", card: { title: "unknown.fish", body: "hi {name} :)", actions: ["accept", "decline"] } },
+  { id: "n7", tag: "self", text: "{name}, your story got 41 views" },
   { id: "n8", tag: "brag", text: "daniel is live now", card: { title: "daniel", body: "LIVE · 1.2k watching", actions: ["like"], photo: true } },
-  { id: "n9", tag: "friend", text: "minseo mentioned you in a comment", card: { title: "minseo", body: "@you this is so you", actions: ["reply"] } },
-  { id: "n10", tag: "stranger", text: "Someone you don't follow tagged you", card: { title: "a.k.l tagged you", body: "Show it on your profile?", actions: ["accept", "decline"], labels: { accept: "Approve", decline: "Remove" } } },
-  { id: "n11", tag: "self", text: "You have 2 new followers" },
+  { id: "n9", tag: "friend", text: "minseo mentioned you in a comment", card: { title: "minseo", body: "@{name} this is so you", actions: ["reply"] } },
+  { id: "n10", tag: "stranger", text: "Someone you don't follow tagged you", card: { title: "a.k.l tagged you", body: "Show it on your profile, {name}?", actions: ["accept", "decline"], labels: { accept: "Approve", decline: "Remove" } } },
+  { id: "n11", tag: "self", text: "{name}, you have 2 new followers" },
   { id: "n12", tag: "brag", text: "yuna shared 9 photos", card: { title: "yuna", body: "Bali dump", actions: ["like"], photo: true } },
-  { id: "n13", tag: "friend", text: "seoyeon: call me when you can", card: { title: "seoyeon", body: "call me when you can", actions: ["reply"] } },
+  { id: "n13", tag: "friend", text: "seoyeon: {name} call me when you can", card: { title: "seoyeon", body: "{name} call me when you can", actions: ["reply"] } },
   { id: "n14", tag: "stranger", text: "x_ray_ requested to follow you", card: { title: "x_ray_", body: "0 mutual friends", actions: ["accept", "decline"], ...follow } },
-  { id: "n15", tag: "self", text: "Your post is doing better than 80% of your posts" },
+  { id: "n15", tag: "self", text: "{name}, your post is doing better than 80% of your posts" },
   { id: "n16", tag: "brag", text: "taeho got engaged", card: { title: "taeho", body: "She said yes.", actions: ["like"], photo: true } },
   { id: "n17", tag: "friend", text: "Group call started in dorm 3F", card: { title: "dorm 3F", body: "Group call · 4 in", actions: ["reply"], labels: { reply: "Join" } } },
-  { id: "n18", tag: "stranger", text: "New message request", card: { title: "Message request", body: "hey", actions: ["accept", "decline"] } },
-  { id: "n19", tag: "self", text: "Someone saved your post" },
+  { id: "n18", tag: "stranger", text: "New message request", card: { title: "Message request", body: "hey {name}", actions: ["accept", "decline"] } },
+  { id: "n19", tag: "self", text: "Someone saved your post, {name}" },
   { id: "n20", tag: "brag", text: "jiwoo posted for the first time in a while", card: { title: "jiwoo", body: "back.", actions: ["like"], photo: true } },
-  { id: "n21", tag: "friend", text: "hana: miss you", card: { title: "hana", body: "miss you", actions: ["reply"] } },
+  { id: "n21", tag: "friend", text: "hana: miss you {name}", card: { title: "hana", body: "miss you {name}", actions: ["reply"] } },
   { id: "n22", tag: "stranger", text: "a.k.l requested to follow you", card: { title: "a.k.l", body: "1 mutual friend", actions: ["accept", "decline"], ...follow } },
-  { id: "n23", tag: "self", text: "Your story ends in 1 hour" },
+  { id: "n23", tag: "self", text: "{name}, your story ends in 1 hour" },
   { id: "n24", tag: "brag", text: "daniel and 4 others posted" },
 ];
+
+/** A notice with the visitor's name in it ("you" if they left it empty). */
+export function personalize(notice: Notice, name: string): Notice {
+  const fill = (text: string) => text.replaceAll("{name}", name || "you");
+  return {
+    ...notice,
+    text: fill(notice.text),
+    card: notice.card && { ...notice.card, title: fill(notice.card.title), body: fill(notice.card.body) },
+  };
+}
+
+/** Page `page` of the endless feed: every post once, in an order of its own, so scrolling keeps bringing different ones. */
+export function feedPage(page: number): Post[] {
+  if (page === 0) return POSTS;
+  let seed = 2654435761 * (page + 1) >>> 0;
+  const order = [...POSTS];
+  for (let i = order.length - 1; i > 0; i--) {
+    seed = Math.imul(seed ^ (seed >>> 15), 2246822507) >>> 0;
+    seed = Math.imul(seed ^ (seed >>> 13), 3266489909) >>> 0;
+    const j = seed % (i + 1);
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return order;
+}
 
 /**
  * When each notice appears (ms from start). With 30 notices over 45s, gaps

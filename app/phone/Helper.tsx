@@ -12,6 +12,7 @@ import { WaterBackdrop } from "@/app/_components/PaintedWater";
 import { BettaVisual } from "@/app/screen/scenes/BettaCanvas";
 import { createGridLayout } from "@/app/screen/scenes/gridLayout";
 import { GridTank } from "@/app/screen/scenes/GridTank";
+import { escapeFrom } from "@/app/screen/scenes/wake";
 import { TAPS_PER_PLAYER, type PlayerView, type SessionState } from "@/lib/protocol";
 import styles from "./Cell.module.css";
 import helper from "./Helper.module.css";
@@ -25,9 +26,10 @@ const TAP_SLOP = 8;
 type Direction = "up" | "right" | "down" | "left";
 const STEP: Record<Direction, [number, number]> = { up: [0, -1], right: [1, 0], down: [0, 1], left: [-1, 0] };
 
-export function Helper({ state, me, onPush, onHelp }: {
+export function Helper({ state, me, clockOffset = 0, onPush, onHelp }: {
   state: SessionState;
   me: PlayerView;
+  clockOffset?: number;
   onPush: () => void;
   onHelp: (slot: number) => void;
 }) {
@@ -117,7 +119,8 @@ export function Helper({ state, me, onPush, onHelp }: {
       onPointerCancel={() => { touch.current = null; }}
     >
       <BettaVisual fallback={<WaterBackdrop />}>
-        {target !== null && <GridTank players={bettas} layout={layout} full outside={{ id: me.id, slot: target }} />}
+        {target !== null && <GridTank players={bettas} layout={layout} full outside={{ id: me.id, slot: target }}
+          escapeFrom={escapeFrom(state.stage === "grid" ? state.wake : null, clockOffset)} />}
       </BettaVisual>
       {ways.map((direction) => <div key={direction} className={helper.way} data-side={direction} />)}
       <Hint kind="tap" size={64} className={styles.hint} />
