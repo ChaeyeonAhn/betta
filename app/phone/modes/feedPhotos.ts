@@ -46,7 +46,7 @@ export const feedPhotoDescriptions: Readonly<Record<string, string>> = {
   p44: "A shop light against a deep blue evening sky.",
   p45: "A friend leaning in to blow out a birthday candle.",
   n4: "Half-eaten pastries on a café table in Lisbon.",
-  n8: "An athlete reaches toward the camera from the gym floor.",
+  n8: "A climber in a green shirt follows yellow holds across an indoor bouldering wall.",
   n12: "Green rice terraces in Bali just after the rain.",
   n16: "An engagement ring photographed against a sleeve.",
   n20: "A journal and iced coffee on a café table.",

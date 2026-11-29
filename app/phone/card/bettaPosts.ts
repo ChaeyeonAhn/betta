@@ -1,0 +1,129 @@
+// The betta's own posts for its profile, made on the spot from its picture
+// (the transparent side view CardSnapshot takes) and its body hue: square
+// tiles drawn on canvas, no image filters (Safari's canvas has none).
+//
+//   selfie    close, on a glow of its own colour
+//   close-up  just its head, filling the frame
+//   bestie    with its mirror image, nose to nose
+//   the deep  small, far down in dark water, a few bubbles
+//   pop art   four times over, on four colours round the wheel from its own
+//   sunset    its silhouette against a sunset
+
+type Box = { x: number; y: number; w: number; h: number };
+
+/** Where the fish is in the picture: the box of its visible pixels. */
+function bounds(fish: ImageBitmap): Box {
+  const canvas = document.createElement("canvas");
+  canvas.width = fish.width;
+  canvas.height = fish.height;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+  ctx.drawImage(fish, 0, 0);
+  const { data } = ctx.getImageData(0, 0, fish.width, fish.height);
+  let x0 = fish.width, y0 = fish.height, x1 = 0, y1 = 0;
+  for (let y = 0; y < fish.height; y += 2) {
+    for (let x = 0; x < fish.width; x += 2) {
+      if (data[(y * fish.width + x) * 4 + 3] < 24) continue;
+      x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+    }
+  }
+  return x1 > x0 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : { x: 0, y: 0, w: fish.width, h: fish.height };
+}
+
+const hsl = (h: number, s: number, l: number) => `hsl(${Math.round((((h % 1) + 1) % 1) * 360)} ${s}% ${l}%)`;
+
+export function bettaPosts(fish: ImageBitmap, hue: number, size: number): HTMLCanvasElement[] {
+  const box = bounds(fish);
+  const tile = () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = size;
+    return { canvas, ctx: canvas.getContext("2d")! };
+  };
+  /** Draw the fish so its box is `width` wide, centred at (cx, cy); `flip` faces it the other way. */
+  const put = (ctx: CanvasRenderingContext2D, cx: number, cy: number, width: number, flip = false) => {
+    const k = width / box.w;
+    ctx.save();
+    ctx.translate(cx, cy);
+    if (flip) ctx.scale(-1, 1);
+    ctx.drawImage(fish, box.x, box.y, box.w, box.h, (-box.w * k) / 2, (-box.h * k) / 2, box.w * k, box.h * k);
+    ctx.restore();
+  };
+  const S = size;
+
+  const selfie = tile();
+  {
+    const g = selfie.ctx.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S * 0.75);
+    g.addColorStop(0, hsl(hue, 70, 62));
+    g.addColorStop(1, hsl(hue, 60, 18));
+    selfie.ctx.fillStyle = g;
+    selfie.ctx.fillRect(0, 0, S, S);
+    put(selfie.ctx, S / 2, S / 2, S * 0.92);
+  }
+
+  const closeUp = tile();
+  {
+    closeUp.ctx.fillStyle = hsl(hue + 0.5, 25, 12);
+    closeUp.ctx.fillRect(0, 0, S, S);
+    // Its head is on the right of the side view: blow the fish up and keep that end in frame.
+    const width = S * 2.6;
+    put(closeUp.ctx, S * 0.94 - width / 2, S / 2, width);
+  }
+
+  const bestie = tile();
+  {
+    bestie.ctx.fillStyle = hsl(hue + 0.08, 30, 84);
+    bestie.ctx.fillRect(0, 0, S, S);
+    put(bestie.ctx, S * 0.3, S * 0.52, S * 0.56);
+    put(bestie.ctx, S * 0.7, S * 0.48, S * 0.56, true);
+  }
+
+  const deep = tile();
+  {
+    const g = deep.ctx.createLinearGradient(0, 0, 0, S);
+    g.addColorStop(0, "#1b3550");
+    g.addColorStop(1, "#02060c");
+    deep.ctx.fillStyle = g;
+    deep.ctx.fillRect(0, 0, S, S);
+    put(deep.ctx, S * 0.36, S * 0.68, S * 0.26);
+    deep.ctx.strokeStyle = "rgb(255 255 255 / 55%)";
+    deep.ctx.lineWidth = Math.max(1, S / 160);
+    for (const [x, y, r] of [[0.52, 0.56, 0.018], [0.56, 0.45, 0.026], [0.53, 0.32, 0.034], [0.6, 0.18, 0.022]]) {
+      deep.ctx.beginPath();
+      deep.ctx.arc(S * x, S * y, S * r, 0, Math.PI * 2);
+      deep.ctx.stroke();
+    }
+  }
+
+  const pop = tile();
+  {
+    [0, 0.25, 0.5, 0.75].forEach((shift, i) => {
+      const x = (i % 2) * (S / 2);
+      const y = Math.floor(i / 2) * (S / 2);
+      pop.ctx.fillStyle = hsl(hue + 0.5 + shift, 80, 60);
+      pop.ctx.fillRect(x, y, S / 2, S / 2);
+      put(pop.ctx, x + S / 4, y + S / 4, S * 0.42, i % 2 === 1);
+    });
+  }
+
+  const sunset = tile();
+  {
+    const g = sunset.ctx.createLinearGradient(0, 0, 0, S);
+    g.addColorStop(0, "#2b1d4a");
+    g.addColorStop(0.55, "#e8615a");
+    g.addColorStop(1, "#ffc27a");
+    sunset.ctx.fillStyle = g;
+    sunset.ctx.fillRect(0, 0, S, S);
+    sunset.ctx.fillStyle = "#ffe3a8";
+    sunset.ctx.beginPath();
+    sunset.ctx.arc(S * 0.5, S * 0.62, S * 0.2, 0, Math.PI * 2);
+    sunset.ctx.fill();
+    // The fish in black: drawn on its own canvas, then filled where it is.
+    const shadow = tile();
+    put(shadow.ctx, S / 2, S * 0.55, S * 0.8);
+    shadow.ctx.globalCompositeOperation = "source-in";
+    shadow.ctx.fillStyle = "#120a14";
+    shadow.ctx.fillRect(0, 0, S, S);
+    sunset.ctx.drawImage(shadow.canvas, 0, 0);
+  }
+
+  return [selfie.canvas, closeUp.canvas, bestie.canvas, deep.canvas, pop.canvas, sunset.canvas];
+}

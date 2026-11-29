@@ -3,15 +3,16 @@
 // Save / Share hands out the same two PNGs.
 //
 //   profile  the betta's Instagram-style profile, nothing else: the avatar,
-//            posts / followers / following (lib/stats.ts followCounts), its
-//            name and a one-line bio, and a grid of posts (placeholders)
+//            posts / followers / following (lib/stats.ts followCounts), the
+//            visitor's name and a one-line bio, and a grid of the betta's own
+//            posts, made on the spot from its picture (bettaPosts.ts)
 //   social   the six social axes (lib/stats.ts socialAxes) as a hexagon with
 //            a score at each corner and the betta in the middle; what each
 //            axis means is behind the phone's "?" (AXIS_MEANING), not on the card
 
 import { AXES, bio, compact, followCounts, socialAxes, type Axis } from "@/lib/stats";
 import type { BettaStats, Genome } from "@/lib/protocol";
-import { colourName } from "./traits";
+import { bettaPosts } from "./bettaPosts";
 
 /** Card geometry in card pixels, shared with the phone's card. */
 export const CARD = {
@@ -45,6 +46,8 @@ export type CardInput = {
   fish: ImageBitmap;
   genome: Genome;
   stats: BettaStats;
+  /** What the visitor typed before the feed, shown as the profile's name. */
+  name: string;
   seed: string;
   date: Date;
 };
@@ -82,13 +85,13 @@ function footer(ctx: CanvasRenderingContext2D, date: Date) {
 const toBlob = (canvas: HTMLCanvasElement) =>
   new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("card"))), "image/png"));
 
-export async function composeProfile({ fish, genome, stats, seed, date }: CardInput): Promise<Blob> {
+export async function composeProfile({ fish, genome, stats, name, seed, date }: CardInput): Promise<Blob> {
   await document.fonts?.ready;
   const { canvas, ctx } = page();
   const { W, margin } = CARD;
 
   // The avatar: the betta in a ring.
-  const avatar = { x: margin + 110, y: 250, r: 110 };
+  const avatar = { x: margin + 140, y: 250, r: 110 };
   ctx.save();
   ctx.beginPath();
   ctx.arc(avatar.x, avatar.y, avatar.r, 0, Math.PI * 2);
@@ -107,39 +110,34 @@ export async function composeProfile({ fish, genome, stats, seed, date }: CardIn
   const columns = 3;
   const rows = 2;
   const counts: [string, string][] = [[String(columns * rows + stats.posted), "posts"], [compact(followers), "followers"], [compact(following), "following"]];
-  const left = avatar.x + avatar.r + 50;
+  const left = avatar.x + avatar.r + 40;
   const span = (W - margin - left) / counts.length;
   counts.forEach(([value, label], i) => {
     const cx = left + span * (i + 0.5);
     ctx.textAlign = "center";
-    font(ctx, 42, 700);
-    ctx.fillText(value, cx, 252);
-    font(ctx, 22);
+    font(ctx, 48, 700);
+    ctx.fillText(value, cx, 240);
+    font(ctx, 26);
     ctx.fillText(label, cx, 292);
   });
 
-  // Its name and the one line.
+  // The visitor's name and the one line.
   ctx.textAlign = "left";
   font(ctx, 28, 700);
-  ctx.fillText(`${colourName(genome.hue)} betta`, margin, 430);
+  ctx.fillText(name, margin, 430);
   font(ctx, 24);
   ctx.fillText(bio(socialAxes(stats)), margin, 472);
 
-  // The grid of posts: placeholders for now.
+  // The grid of posts: the betta's own, made on the spot (bettaPosts.ts).
   const gap = 8;
   const tile = (W - margin * 2 - gap * (columns - 1)) / columns;
   const top = 530;
-  for (let row = 0; row < rows; row++) {
-    for (let column = 0; column < columns; column++) {
-      const x = margin + column * (tile + gap);
-      const y = top + row * (tile + gap);
-      ctx.fillStyle = "#111";
-      ctx.fillRect(x, y, tile, tile);
-      ctx.strokeStyle = "#333";
-      ctx.lineWidth = 1;
-      ctx.strokeRect(x + 0.5, y + 0.5, tile - 1, tile - 1);
-    }
-  }
+  const posts = bettaPosts(fish, genome.hue, Math.round(tile));
+  posts.slice(0, columns * rows).forEach((post, i) => {
+    const x = margin + (i % columns) * (tile + gap);
+    const y = top + Math.floor(i / columns) * (tile + gap);
+    ctx.drawImage(post, x, y, tile, tile);
+  });
 
   footer(ctx, date);
   return toBlob(canvas);

@@ -33,15 +33,15 @@ export const NO_STATS: BettaStats = {
 
 type Pages = { profile: string; social: string; files: File[] };
 
-/** The name the visitor gave before the feed (FakeFeed keeps it), as a handle. */
-function readHandle(fallback: string) {
+/** The name the visitor gave before the feed (FakeFeed keeps it), as they typed it. */
+function readName(fallback: string) {
   let name = "";
   try {
     name = localStorage.getItem("betta-name") ?? "";
   } catch {
     // No storage: the fallback.
   }
-  return `@${(name.trim() || fallback).toLowerCase().replace(/\s+/g, "_")}`;
+  return name.trim() || fallback;
 }
 
 export function BettaCard({ genome, playerId, name, stats }: {
@@ -55,7 +55,7 @@ export function BettaCard({ genome, playerId, name, stats }: {
   const [pages, setPages] = useState<Pages | null>(null);
   const [failed, setFailed] = useState(false);
   const [date] = useState(() => new Date());
-  const [handle] = useState(() => readHandle(name));
+  const [shown] = useState(() => readName(name));
   const [page, setPage] = useState(0);
   const [explained, setExplained] = useState(false);
   const strip = useRef<HTMLDivElement>(null);
@@ -74,11 +74,11 @@ export function BettaCard({ genome, playerId, name, stats }: {
   useEffect(() => {
     if (!fish) return;
     let cancelled = false;
-    const input = { fish, genome, stats: JSON.parse(key) as BettaStats, seed: playerId, date };
+    const input = { fish, genome, stats: JSON.parse(key) as BettaStats, name: shown, seed: playerId, date };
     Promise.all([composeProfile(input), composeSocial(input, false), composeSocial(input, true)])
       .then(([profile, social, socialSaved]) => {
         if (cancelled) return;
-        const base = handle.slice(1);
+        const base = shown.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "betta";
         setPages((old) => {
           if (old) {
             URL.revokeObjectURL(old.profile);
@@ -96,7 +96,7 @@ export function BettaCard({ genome, playerId, name, stats }: {
       })
       .catch(() => !cancelled && setFailed(true));
     return () => { cancelled = true; };
-  }, [fish, genome, key, handle, playerId, date]);
+  }, [fish, genome, key, shown, playerId, date]);
 
   const files = pages?.files ?? [];
   const canShare = files.length > 0 && typeof navigator.canShare === "function" && navigator.canShare({ files });

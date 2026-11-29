@@ -64,7 +64,7 @@ export function useRevealed(players: readonly PlayerView[], clockOffset: number)
   [key, now, clockOffset]);
 }
 
-const MAX_GROW_ICONS = 12;
+const MAX_GROW_ICONS = 6;
 
 /**
  * The icons that circle a fry as it grows: the reactions its visitor's feed
