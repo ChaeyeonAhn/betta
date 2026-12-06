@@ -56,7 +56,7 @@ export const DirectIcon = (p: Props) => (
 /**
  * Bettagram's own mark, for its push notifications: deep water, one cell of
  * the work's grid as a neon wireframe cube (its hidden edges faint), and a
- * betta in it, its tail already out through a break in the front left edge.
+ * betta swimming inside it.
  */
 export function BettagramMark({ size = 38 }: { size?: number }) {
   const id = useId();
@@ -75,10 +75,9 @@ export function BettagramMark({ size = 38 }: { size?: number }) {
       <rect width="24" height="24" rx="5.4" fill={`url(#${id}w)`} />
       <circle cx="12" cy="12.2" r="8" fill={`url(#${id}g)`} />
       <path d="M8 4.5 V16 H19.5 M8 16 L4.5 19.5" fill="none" stroke="#3dffb0" strokeOpacity="0.35" strokeWidth="0.5" />
-      <path d="M4.5 8.7 V7 H17 V19.5 H4.5 V15.3 M4.5 7 L8 4.5 H19.5 V16 L17 19.5 M17 7 L19.5 4.5"
+      <path d="M4.5 7 H17 V19.5 H4.5 Z M4.5 7 L8 4.5 H19.5 V16 L17 19.5 M17 7 L19.5 4.5"
         fill="none" stroke="#3dffb0" strokeWidth="0.75" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M4.5 8.7 L3.7 9.1 M4.5 15.3 L3.8 14.8" fill="none" stroke="#3dffb0" strokeWidth="0.5" strokeLinecap="round" />
-      <g fill="#fff" transform="matrix(1.5 0 0 1.5 -7.9 -5.8)">
+      <g fill="#fff" transform="matrix(1.3 0 0 1.3 -3.8 -3.4)">
         <path fillOpacity="0.82" d="M11.4 11.85 C 10.6 10.8 9.3 9.95 7.6 9.85 C 7.95 10.6 7.85 11.35 7.4 12 C 7.85 12.65 7.95 13.4 7.6 14.15 C 9.3 14.05 10.6 13.2 11.4 12.15 Z" />
         <path fillOpacity="0.82" d="M13.4 11.15 C 12.7 10.3 11.6 9.95 10.4 10.15 C 11.2 10.5 11.75 10.95 12.1 11.3 Z" />
         <path fillOpacity="0.82" d="M13.1 12.85 C 12.3 13.75 11.2 14.1 10.2 13.9 C 10.95 13.45 11.55 13.05 11.9 12.75 Z" />
