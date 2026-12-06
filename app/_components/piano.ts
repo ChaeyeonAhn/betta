@@ -5,20 +5,19 @@
 // tonejs.github.io/audio/salamander), C3–A5 in public/audio/piano, played by a
 // Tone.js Sampler that fills the notes in between.
 //
-// A slow, calm piece in D major that keeps flowing: four chords round and round
-// (Dmaj9, Bm7, Gmaj7, Asus2), each a bar with a low note held under it and an
-// arpeggio of eighth notes over it, rising and falling in one of a few shapes,
-// now and then a note on top. The notes ring long and overlap, so there is no
-// gap between them. Bars are scheduled a little ahead on the audio clock, so
-// the timing holds even when the page is busy.
+// Slow single notes, one at a time ("dung… ding…"), that never leave a gap:
+// a note about every two seconds, each ringing on into the next, over four
+// chords that turn slowly (Dmaj9, Bm7, Gmaj7, Asus2), a soft low note held
+// under each; now and then two notes together. Bars are scheduled a little
+// ahead on the audio clock, so the timing holds even when the page is busy.
 
 import type * as ToneModule from "tone";
 import { audioContext } from "./sound";
 import { loadTone } from "./tone";
 
-/** One eighth note (s): about 50 beats a minute, eight to a bar. */
-const STEP = 0.6;
-const BAR = STEP * 8;
+/** One note (s), four to a chord. */
+const STEP = 1.9;
+const BAR = STEP * 4;
 /** Schedule each bar this far ahead of the clock (s), checking this often (ms). */
 const AHEAD = 1.5;
 const CHECK_MS = 250;
@@ -30,15 +29,6 @@ const CHORDS: { bass: string; notes: string[] }[] = [
   { bass: "G2", notes: ["D3", "G3", "B3", "D4", "F#4", "B4"] }, // Gmaj7
   { bass: "A2", notes: ["E3", "A3", "B3", "E4", "A4", "C#5"] }, // Asus2
 ];
-/** Arpeggio shapes: indexes into the chord's notes, one per eighth. */
-const SHAPES = [
-  [0, 1, 2, 3, 4, 3, 2, 1],
-  [0, 2, 4, 5, 4, 2, 3, 1],
-  [1, 3, 4, 5, 3, 4, 2, 3],
-  [0, 1, 3, 4, 5, 4, 3, 2],
-];
-/** Melody notes that sit well over every chord (D major pentatonic, high). */
-const TOP = ["F#5", "E5", "D5", "A4", "B4"];
 
 let piano: Promise<{ Tone: typeof ToneModule; sampler: ToneModule.Sampler }> | null = null;
 
@@ -57,7 +47,7 @@ function load() {
         C5: "C5.mp3", "D#5": "Ds5.mp3", "F#5": "Fs5.mp3", A5: "A5.mp3",
       },
       baseUrl: "/audio/piano/",
-      release: 2.4,
+      release: 3,
       volume: -15,
     }).connect(reverb);
     await Tone.loaded();
@@ -106,21 +96,25 @@ export function startPiano() {
   }, CHECK_MS);
 }
 
+let lastNote = -1;
+
 function playBar(sampler: ToneModule.Sampler, bar: number, at: number) {
   const chord = CHORDS[bar % CHORDS.length];
-  // A slow breath across each round of four chords: a little louder in the middle.
-  const swell = 0.85 + 0.15 * Math.sin((bar % CHORDS.length) / CHORDS.length * Math.PI);
-  sampler.triggerAttackRelease(chord.bass, BAR * 1.1, at, 0.42 * swell);
-  const shape = SHAPES[(bar + Math.floor(bar / CHORDS.length)) % SHAPES.length];
-  shape.forEach((index, step) => {
-    // A touch of human timing and weight; the first of each half-bar leans in a little.
-    const lean = step % 4 === 0 ? 0.06 : 0;
-    const when = at + step * STEP + (Math.random() - 0.5) * 0.03;
-    sampler.triggerAttackRelease(chord.notes[index], STEP * 3, when, (0.24 + lean + Math.random() * 0.06) * swell);
-  });
-  // Now and then a note on top, held over the bar's second half.
-  if (Math.random() < 0.45) {
-    sampler.triggerAttackRelease(TOP[Math.floor(Math.random() * TOP.length)], BAR * 0.6, at + STEP * 4, 0.3 * swell);
+  // The chord's low note, soft, held under the whole bar and a little past it.
+  sampler.triggerAttackRelease(chord.bass, BAR * 1.2, at, 0.3);
+  // Four single notes from the chord's upper half, never the same one twice running,
+  // each ringing on into the next; a touch of loose timing, and now and then two at once.
+  const upper = chord.notes.slice(2);
+  for (let step = 0; step < 4; step++) {
+    let pick = Math.floor(Math.random() * upper.length);
+    if (pick === lastNote) pick = (pick + 1 + Math.floor(Math.random() * (upper.length - 1))) % upper.length;
+    lastNote = pick;
+    const when = at + step * STEP + (Math.random() - 0.5) * 0.25;
+    sampler.triggerAttackRelease(upper[pick], STEP * 2.4, when, 0.42 + Math.random() * 0.18);
+    if (Math.random() < 0.22) {
+      const with2 = chord.notes[Math.max(0, pick)];
+      sampler.triggerAttackRelease(with2, STEP * 2, when + 0.05, 0.3 + Math.random() * 0.1);
+    }
   }
 }
 
