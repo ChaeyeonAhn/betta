@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useBetta } from "@/hooks/useBetta";
 import { creak } from "@/app/_components/chimes";
 import type { AdminCommand, Hello, Look, Reaction, SessionState } from "@/lib/protocol";
-import { ProjectionControls, useProjectionScale } from "./ProjectionControls";
+import { ProjectionControls } from "./ProjectionControls";
 import { Landing } from "./Landing";
 import { WaterBackdrop } from "@/app/_components/PaintedWater";
 import { WATER_ENTRY_MS, WATER_ENTRY_REDUCED_MS, type WaterEntry } from "@/app/_components/waterEntry";
@@ -29,14 +29,13 @@ type Props = {
 };
 
 // Admin keys (not shown anywhere): Space or → = next stage, Shift+Space = skip to born,
-// R = reset, P = drop disconnected phones, H = hide the player count and the size control.
+// R = reset, X = drop disconnected phones, P = open or close the setup panel (ProjectionControls).
 export function Screen({ room, adminKey, socketUrl }: Props) {
   const hello = useMemo<Hello>(() => ({ role: "screen", room, adminKey }), [room, adminKey]);
   const { state, clockOffset, connected, socket } = useBetta(hello, socketUrl);
-  const [hud, setHud] = useState(true);
   const [diveArmed, setDiveArmed] = useState(false);
   const onDiveEnd = useCallback(() => setDiveArmed(false), []);
-  const projection = useProjectionScale();
+  const frame = useRef<HTMLDivElement>(null);
   const [reactions, setReactions] = useState<GridReactionEvent[]>([]);
   const nextReactionId = useRef(0);
   useEffect(preloadGridReactions, []);
@@ -109,13 +108,8 @@ export function Screen({ room, adminKey, socketUrl }: Props) {
     // By physical key (event.code), so a Korean (or any other) input mode doesn't turn R into ㄱ.
     const onKey = (event: KeyboardEvent) => {
       if (event.repeat) return;
-      if (event.code === "KeyH") {
-        setHud((value) => !value);
-        event.preventDefault();
-        return;
-      }
       const advance = event.code === "Space" || event.code === "ArrowRight";
-      // A control in the size panel keeps focus after a click. Space and → still advance (and
+      // A control in the setup panel keeps focus after a click. Space and → still advance (and
       // let go of it, so its keyup can't press "Initial setup"); the arrow and letter keys stay its own.
       const control = event.target instanceof HTMLElement ? event.target.closest("input, button, summary") : null;
       if (control) {
@@ -125,7 +119,7 @@ export function Screen({ room, adminKey, socketUrl }: Props) {
       if (event.code === "Space" && event.shiftKey && state?.stage === "input") send({ cmd: "goto", stage: "born" });
       else if (advance) send({ cmd: "next" });
       else if (event.code === "KeyR") send({ cmd: "reset" });
-      else if (event.code === "KeyP") send({ cmd: "prune" });
+      else if (event.code === "KeyX") send({ cmd: "prune" });
       else return;
       event.preventDefault();
     };
@@ -171,11 +165,7 @@ export function Screen({ room, adminKey, socketUrl }: Props) {
 
   return (
     <main className={styles.root} data-stage={stage} data-connected={connected}>
-      <div className={styles.frame} style={{
-        width: STAGE_W,
-        height: STAGE_H,
-        transform: `translate(calc(-50% + ${projection.offset.x}px), calc(-50% + ${projection.offset.y}px)) scale(${projection.scale.x / 100}, ${projection.scale.y / 100})`,
-      }}>
+      <div ref={frame} className={styles.frame} style={{ width: STAGE_W, height: STAGE_H }}>
         {stage === "open" && state && (
           <Open players={players} gridSize={state.gridSize} socket={socket} handoff={handoff.current} onReady={onOpenReady} />
         )}
@@ -200,18 +190,7 @@ export function Screen({ room, adminKey, socketUrl }: Props) {
         )}
       </div>
 
-      {/* Just outside the display, under its bottom edge: the player count and the size control. */}
-      {hud && (
-        <div className={styles.dock} style={{
-          "--display-w": `${(STAGE_W * projection.scale.x) / 100}px`,
-          "--display-h": `${(STAGE_H * projection.scale.y) / 100}px`,
-          "--display-x": `${projection.offset.x}px`,
-          "--display-y": `${projection.offset.y}px`,
-        } as React.CSSProperties}>
-          <p className={styles.count}>{online}/{players.length}</p>
-          <ProjectionControls {...projection} />
-        </div>
-      )}
+      <ProjectionControls frame={frame} online={online} total={players.length} />
     </main>
   );
 }

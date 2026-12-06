@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { crack, preloadChimes, shatter } from "@/app/_components/chimes";
-import { audioContext, loadSound } from "@/app/_components/sound";
+import { audioContext, loadSound, output } from "@/app/_components/sound";
 import type { SessionState } from "@/lib/protocol";
 import { ESCAPE_BREAK_MS, ESCAPE_CRACKS_MS } from "./scenes/wake";
 
@@ -28,7 +28,7 @@ export function useWakeAudio(state: SessionState | null, clockOffset: number) {
     const ctx = audioContext();
     const level = ctx.createGain();
     level.gain.value = 0;
-    level.connect(ctx.destination);
+    level.connect(output());
     gain.current = level;
     let source: AudioBufferSourceNode | null = null;
     let cancelled = false;

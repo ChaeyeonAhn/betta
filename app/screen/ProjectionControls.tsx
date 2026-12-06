@@ -1,79 +1,114 @@
 "use client";
 
-import { useEffect, useState } from "react";
+// The projection's setup panel: P opens it in the middle of the window and P
+// closes it. Size, position, brightness and volume, plus the player count.
+//
+// It keeps its own state and writes the frame's CSS variables straight onto
+// the frame element, so dragging a slider re-renders only this panel, never
+// the scenes. It sits fixed in the middle of the window (not under the
+// display's edge, where resizing the display moved the slider under the
+// pointer while it was dragged, and the value jumped back and forth).
+
+import { useEffect, useState, type RefObject } from "react";
+import { setMasterVolume } from "@/app/_components/sound";
 import { STAGE_H, STAGE_W } from "./scenes/gridLayout";
 import styles from "./screen.module.css";
 
 const STORAGE_KEY = "betta-projection-scale";
-const DEFAULT_SCALE = { x: 100, y: 100 };
-const DEFAULT_OFFSET = { x: 0, y: 0 };
 const MIN_SCALE = 10;
 const MAX_SCALE = 300;
 /** Shift of the display's centre from the window's centre, in window px. */
 const MAX_OFFSET = 2000;
-const clampScale = (value: number) => Math.min(MAX_SCALE, Math.max(MIN_SCALE, Math.round(value)));
-const clampOffset = (value: number) => Math.min(MAX_OFFSET, Math.max(-MAX_OFFSET, Math.round(value)));
+const MIN_BRIGHTNESS = 50;
+const MAX_BRIGHTNESS = 200;
+const MAX_VOLUME = 150;
 
-type Pair = { x: number; y: number };
+type Setup = { scaleX: number; scaleY: number; offsetX: number; offsetY: number; brightness: number; volume: number };
 
-export function useProjectionScale() {
-  const [scale, setScale] = useState(DEFAULT_SCALE);
-  const [offset, setOffset] = useState(DEFAULT_OFFSET);
-  useEffect(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null");
-      if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
-        setScale({ x: clampScale(saved.x), y: clampScale(saved.y) });
-      }
-      if (saved && Number.isFinite(saved.offsetX) && Number.isFinite(saved.offsetY)) {
-        setOffset({ x: clampOffset(saved.offsetX), y: clampOffset(saved.offsetY) });
-      }
-    } catch {}
-  }, []);
+const INITIAL: Setup = { scaleX: 100, scaleY: 100, offsetX: 0, offsetY: 0, brightness: 100, volume: 100 };
 
-  function save(nextScale: Pair, nextOffset: Pair) {
-    const s = { x: clampScale(nextScale.x), y: clampScale(nextScale.y) };
-    const o = { x: clampOffset(nextOffset.x), y: clampOffset(nextOffset.y) };
-    setScale(s);
-    setOffset(o);
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...s, offsetX: o.x, offsetY: o.y })); } catch {}
-  }
+const clamp = (value: unknown, min: number, max: number, fallback: number) =>
+  typeof value === "number" && Number.isFinite(value) ? Math.min(max, Math.max(min, Math.round(value))) : fallback;
 
-  const update = (x: number, y: number) => save({ x, y }, offset);
-  const move = (x: number, y: number) => save(scale, { x, y });
-  return { scale, offset, update, move, save };
+function tidy(raw: Partial<Record<keyof Setup | "x" | "y", unknown>>): Setup {
+  return {
+    // Saved before the panel had brightness and volume: scale was stored as x / y.
+    scaleX: clamp(raw.scaleX ?? raw.x, MIN_SCALE, MAX_SCALE, INITIAL.scaleX),
+    scaleY: clamp(raw.scaleY ?? raw.y, MIN_SCALE, MAX_SCALE, INITIAL.scaleY),
+    offsetX: clamp(raw.offsetX, -MAX_OFFSET, MAX_OFFSET, INITIAL.offsetX),
+    offsetY: clamp(raw.offsetY, -MAX_OFFSET, MAX_OFFSET, INITIAL.offsetY),
+    brightness: clamp(raw.brightness, MIN_BRIGHTNESS, MAX_BRIGHTNESS, INITIAL.brightness),
+    volume: clamp(raw.volume, 0, MAX_VOLUME, INITIAL.volume),
+  };
 }
 
-export function ProjectionControls({ scale, offset, update, move, save }: ReturnType<typeof useProjectionScale>) {
+function apply(frame: HTMLElement, setup: Setup) {
+  frame.style.setProperty("--scale-x", String(setup.scaleX / 100));
+  frame.style.setProperty("--scale-y", String(setup.scaleY / 100));
+  frame.style.setProperty("--offset-x", `${setup.offsetX}px`);
+  frame.style.setProperty("--offset-y", `${setup.offsetY}px`);
+  // Multiplies, so black stays black. No filter at all at 100%: it costs a compositing pass over the WebGL.
+  frame.style.setProperty("--frame-filter", setup.brightness === 100 ? "none" : `brightness(${setup.brightness / 100})`);
+}
+
+export function ProjectionControls({ frame, online, total }: { frame: RefObject<HTMLDivElement | null>; online: number; total: number }) {
+  const [setup, setSetup] = useState<Setup | null>(null);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    let saved: Setup = INITIAL;
+    try { saved = tidy(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}") ?? {}); } catch {}
+    setSetup(saved);
+  }, []);
+
+  useEffect(() => {
+    if (!setup) return;
+    if (frame.current) apply(frame.current, setup);
+    setMasterVolume(setup.volume / 100);
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(setup)); } catch {}
+  }, [setup, frame]);
+
+  // By physical key, so a Korean input mode doesn't turn P into ㅔ.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.code !== "KeyP" || event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
+      setOpen((value) => !value);
+      event.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  if (!open || !setup) return null;
+  const change = (patch: Partial<Setup>) => setSetup((current) => tidy({ ...(current ?? INITIAL), ...patch }));
   const signed = (value: number) => `${value > 0 ? "+" : ""}${value} px`;
+  const slider = (label: string, key: keyof Setup, min: number, max: number, shown: string) => (
+    <label>
+      {label} <output>{shown}</output>
+      <input type="range" min={min} max={max} value={setup[key]} onChange={(event) => change({ [key]: Number(event.target.value) })} />
+    </label>
+  );
+
   return (
-    <details className={styles.calibration}>
-      <summary>Projection size</summary>
-      <div className={styles.calibrationBody}>
-        <label>
-          Width <output>{Math.round(STAGE_W * scale.x / 100)} px</output>
-          <input type="range" min={MIN_SCALE} max={MAX_SCALE} value={scale.x} onChange={(event) => update(Number(event.target.value), scale.y)} />
-        </label>
-        <label>
-          Height <output>{Math.round(STAGE_H * scale.y / 100)} px</output>
-          <input type="range" min={MIN_SCALE} max={MAX_SCALE} value={scale.y} onChange={(event) => update(scale.x, Number(event.target.value))} />
-        </label>
-        <label>
-          X <output>{signed(offset.x)}</output>
-          <input type="range" min={-MAX_OFFSET} max={MAX_OFFSET} value={offset.x} onChange={(event) => move(Number(event.target.value), offset.y)} />
-        </label>
-        <label>
-          Y <output>{signed(offset.y)}</output>
-          <input type="range" min={-MAX_OFFSET} max={MAX_OFFSET} value={offset.y} onChange={(event) => move(offset.x, Number(event.target.value))} />
-        </label>
-        <div className={styles.calibrationActions}>
-          <button type="button" onClick={() => save(DEFAULT_SCALE, DEFAULT_OFFSET)}>Initial setup</button>
-          <button type="button" onClick={() => {
-            const fit = Math.floor(100 * Math.min(window.innerWidth / STAGE_W, window.innerHeight / STAGE_H));
-            save({ x: fit, y: fit }, DEFAULT_OFFSET);
-          }}>Fit to window</button>
-        </div>
+    <div className={styles.panel} role="dialog" aria-label="Projection setup">
+      <div className={styles.panelHead}>
+        <span>Projection</span>
+        <span>{online}/{total} phones</span>
       </div>
-    </details>
+      {slider("Width", "scaleX", MIN_SCALE, MAX_SCALE, `${Math.round(STAGE_W * setup.scaleX / 100)} px`)}
+      {slider("Height", "scaleY", MIN_SCALE, MAX_SCALE, `${Math.round(STAGE_H * setup.scaleY / 100)} px`)}
+      {slider("X", "offsetX", -MAX_OFFSET, MAX_OFFSET, signed(setup.offsetX))}
+      {slider("Y", "offsetY", -MAX_OFFSET, MAX_OFFSET, signed(setup.offsetY))}
+      {slider("Brightness", "brightness", MIN_BRIGHTNESS, MAX_BRIGHTNESS, `${setup.brightness}%`)}
+      {slider("Volume", "volume", 0, MAX_VOLUME, `${setup.volume}%`)}
+      <div className={styles.panelActions}>
+        <button type="button" onClick={() => change({ scaleX: INITIAL.scaleX, scaleY: INITIAL.scaleY, offsetX: 0, offsetY: 0 })}>Initial setup</button>
+        <button type="button" onClick={() => {
+          const fit = Math.floor(100 * Math.min(window.innerWidth / STAGE_W, window.innerHeight / STAGE_H));
+          change({ scaleX: fit, scaleY: fit, offsetX: 0, offsetY: 0 });
+        }}>Fit to window</button>
+      </div>
+      <p className={styles.panelNote}>P closes · X drops disconnected phones</p>
+    </div>
   );
 }

@@ -6,13 +6,20 @@
   overflow: hidden;
 }
 
-/* Fixed source pixels; only ProjectionControls changes the output scale and position. */
+/* Fixed source pixels; only ProjectionControls changes the output scale, position and brightness (these variables). */
 .frame {
+  --scale-x: 1;
+  --scale-y: 1;
+  --offset-x: 0px;
+  --offset-y: 0px;
+  --frame-filter: none;
   isolation: isolate;
   position: absolute;
   top: 50%;
   left: 50%;
+  transform: translate(calc(-50% + var(--offset-x)), calc(-50% + var(--offset-y))) scale(var(--scale-x), var(--scale-y));
   transform-origin: center;
+  filter: var(--frame-filter);
   overflow: hidden;
   background: #000;
 }
@@ -59,23 +66,18 @@
   to { opacity: 0; }
 }
 
-/* Under the display's bottom edge, outside it. Kept on screen when the display fills the window. */
-.dock {
-  position: absolute;
-  z-index: 2;
-  top: clamp(10px, calc(50% + var(--display-y) + var(--display-h) / 2 + 10px), calc(100% - 42px));
-  left: clamp(10px, calc(50% + var(--display-x) - var(--display-w) / 2), calc(100% - 10px - min(var(--display-w), 100% - 20px)));
-  width: min(var(--display-w), calc(100% - 20px));
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  pointer-events: none;
-}
-
-/* The work's own controls: white line on solid black, monospace, square. */
-.count,
-.calibration {
-  pointer-events: auto;
+/* The setup panel (P): fixed in the middle of the window, over everything.
+   The work's own controls: white line on solid black, monospace, square. */
+.panel {
+  position: fixed;
+  z-index: 10;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  width: 320px;
+  gap: 10px;
+  padding: 14px;
   border: 1px solid #fff;
   border-radius: 0;
   background: #000;
@@ -83,55 +85,30 @@
   font: 12px / 1.4 var(--font-mono);
 }
 
-.count {
-  margin: 0;
-  padding: 6px 10px;
+.panelHead {
+  display: flex;
+  justify-content: space-between;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #fff;
 }
 
-.calibration {
-  position: relative;
-}
-
-.calibration summary {
-  padding: 6px 10px;
-  cursor: pointer;
-  list-style: none;
-}
-
-.calibration summary::-webkit-details-marker {
-  display: none;
-}
-
-/* Opens upward, over the display, so it never runs off the bottom of the window. */
-.calibrationBody {
-  position: absolute;
-  right: -1px;
-  bottom: calc(100% + 6px);
-  display: grid;
-  width: 260px;
-  gap: 8px;
-  padding: 10px;
-  border: 1px solid #fff;
-  background: #000;
-}
-
-.calibrationBody label {
+.panel label {
   display: grid;
   grid-template-columns: 1fr auto;
 }
 
-.calibrationBody input {
+.panel input {
   grid-column: 1 / -1;
   width: 100%;
   accent-color: #fff;
 }
 
-.calibrationActions {
+.panelActions {
   display: flex;
   gap: 6px;
 }
 
-.calibrationActions button {
+.panelActions button {
   flex: 1;
   padding: 4px 8px;
   border: 1px solid #fff;
@@ -140,6 +117,11 @@
   color: #fff;
   font: inherit;
   white-space: nowrap;
+}
+
+.panelNote {
+  margin: 0;
+  opacity: 0.6;
 }
 
 /* The grid's cubes and placeholders over the opening tank, fading away. */

@@ -15,6 +15,35 @@ export function audioContext(): AudioContext {
   return ctx;
 }
 
+let master: GainNode | null = null;
+let volume = 1;
+const volumeListeners = new Set<(volume: number) => void>();
+
+/** Where every sound on the page goes: one gain for the room's volume (the projection's setup panel). */
+export function output(): GainNode {
+  if (!master) {
+    const c = audioContext();
+    master = c.createGain();
+    master.gain.value = volume;
+    master.connect(c.destination);
+  }
+  return master;
+}
+
+/** 0 … 1.5. Tone's synths (chimes.ts) follow through onMasterVolume. */
+export function setMasterVolume(next: number) {
+  volume = Math.max(0, next);
+  if (master) master.gain.setTargetAtTime(volume, master.context.currentTime, 0.05);
+  for (const listener of volumeListeners) listener(volume);
+}
+
+/** Calls `listener` with the volume now and on every change; returns the unsubscribe. */
+export function onMasterVolume(listener: (volume: number) => void) {
+  volumeListeners.add(listener);
+  listener(volume);
+  return () => { volumeListeners.delete(listener); };
+}
+
 let unlocked = false;
 export function unlockAudio() {
   if (unlocked) return;
@@ -71,7 +100,7 @@ function start(c: AudioContext, buffer: AudioBuffer, { rate = 1, gain = 1, pan =
   level.gain.value = gain;
   const panner = c.createStereoPanner();
   panner.pan.value = Math.max(-1, Math.min(1, pan));
-  source.connect(level).connect(panner).connect(c.destination);
+  source.connect(level).connect(panner).connect(output());
   voices++;
   source.onended = () => {
     voices--;

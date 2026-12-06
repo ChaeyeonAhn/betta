@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { audioContext, loadSound, unlockAudio } from "@/app/_components/sound";
+import { audioContext, loadSound, output, unlockAudio } from "@/app/_components/sound";
 
 // 09-glass-tank: a 90s seamless loop rendered offline with Tone.js.
 const SRC = "/audio/ambient/09-glass-tank.mp3";
@@ -29,7 +29,7 @@ export function useAmbience(playing: boolean) {
     const ctx = audioContext();
     const gain = ctx.createGain();
     gain.gain.value = 0;
-    gain.connect(ctx.destination);
+    gain.connect(output());
     gainRef.current = gain;
 
     let cancelled = false;
