@@ -1,5 +1,5 @@
 // Feed content: the posts in the fake feed and the notifications that fall
-// over it during the 45 seconds. The app has no name on screen.
+// over it during the minute. On screen the app is "Bettagram" (app/phone/modes/feed).
 // Copy is placeholder and up for review (docs/plan.md §7).
 
 import type { FeedTag } from "./protocol.ts";

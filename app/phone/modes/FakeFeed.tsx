@@ -1,24 +1,22 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Image from "next/image";
-import { BANNER_MS, NOTICES, POSTS, feedPage, noticeSchedule, personalize, type CardAction, type Notice } from "@/lib/feed";
+import { BANNER_MS, NOTICES, feedPage, noticeSchedule, personalize, type CardAction, type Notice } from "@/lib/feed";
 import { FEED_MS, WAKE_TEXT, type ClientToServer, type FeedEvent } from "@/lib/protocol";
 import { notify, preloadChimes } from "@/app/_components/chimes";
 import { loadSound, playSound } from "@/app/_components/sound";
 import { useLoop } from "@/app/_components/useLoop";
 import { startPiano } from "@/app/_components/piano";
 import { MODAL_HOLD_MS, WakeModal } from "../WakeModal";
-import { feedPhotoDescriptions } from "./feedPhotos";
 import styles from "./FakeFeed.module.css";
+import insta from "./feed/Insta.module.css";
+import { FeedPhoto, PostView, type FeedPost, type Log } from "./feed/PostView";
+import { Stories, TabBar, TopBar } from "./feed/InstaChrome";
+import { PushBanner } from "./feed/PushBanner";
 
 type Banner = { notice: Notice; key: string; at: number };
-type FeedPost = (typeof POSTS)[number] & { key: string };
 type Send = ClientToServer["feed"];
-type Log = (event: Omit<FeedEvent, "t" | "id">, id?: string, at?: number) => boolean;
 
-const MIN_DWELL_MS = 300;
-const DWELL_SLICE_MS = 1500;
 const MORE_PX = 1200;
 const TAP_SOUND = "/audio/bubbles/bubble-cluster-phone.mp3";
 /** Under the feed's minute: a hum, with the phone's piano (piano.ts, from Phone) over it, as when surfing a feed. */
@@ -274,6 +272,18 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
       return next;
     });
   };
+  // The tab bar's +: a post of their own, counted once; a moment of "Shared" each time.
+  const [toast, setToast] = useState(0);
+  const newPost = () => {
+    if (log({ kind: "post", tag: "self", intent: true })) setPosted(true);
+    pop();
+    setToast((n) => n + 1);
+  };
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(0), 1600);
+    return () => clearTimeout(timer);
+  }, [toast]);
   const cardContent = active && card ? personalize(card.notice, ownName).card : undefined;
 
   return (
@@ -283,6 +293,7 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
         inert={!active}
         onPointerDownCapture={(event) => { tapX.current = event.clientX; }}
       >
+        <TopBar onTap={pop} />
         <main
           ref={scrollRef}
           className={styles.feed}
@@ -292,6 +303,7 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
             if (active && el.scrollTop + el.clientHeight > el.scrollHeight - MORE_PX) setPages((n) => n + 1);
           }}
         >
+          <Stories name={ownName} onTap={pop} />
           {feed.map((post) => (
             <PostView
               key={post.key}
@@ -302,6 +314,7 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
               onShare={() => share(post)}
               comment={comments.get(post.key)}
               onComment={(text) => comment(post, text)}
+              onTap={pop}
               name={ownName}
               deadline={active ? deadline : null}
               feedEnd={feedEnd}
@@ -311,32 +324,17 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
           ))}
         </main>
 
-        <footer className={styles.footer}>
-          <button
-            className={styles.postButton}
-            onClick={() => {
-              if (!log({ kind: "post", tag: "self", intent: true })) return;
-              pop();
-              setPosted(true);
-            }}
-          >
-            {posted ? "Posted" : "+ Post"}
-          </button>
-        </footer>
+        <TabBar name={ownName} onPost={newPost} onTap={pop} />
+        {toast > 0 && <div key={toast} className={insta.toast}>{posted ? "Shared to your feed" : "Sharing…"}</div>}
 
+        {/* Notifications, as the phone's own push banners: tap opens one, a flick up clears it. */}
         {active && (
-          <div className={styles.banners}>
+          <div className={insta.pushes}>
             {banners.slice(0, 3).map((banner) => (
-              <div key={banner.key} className={styles.banner}>
-                <button className={styles.bannerBody} onClick={() => selectBanner(banner, "tap")}>
-                  <span>{personalize(banner.notice, ownName).text}</span>
-                </button>
-                <button className={styles.bannerClose} aria-label="Dismiss" onClick={() => selectBanner(banner, "ignore")}>
-                  ×
-                </button>
-              </div>
+              <PushBanner key={banner.key} text={personalize(banner.notice, ownName).text}
+                onTap={() => selectBanner(banner, "tap")} onDismiss={() => selectBanner(banner, "ignore")} />
             ))}
-            {banners.length > 3 && <div className={styles.more}>+{banners.length - 3} more</div>}
+            {banners.length > 3 && <div className={insta.pushMore}>+{banners.length - 3} more</div>}
           </div>
         )}
 
@@ -344,7 +342,7 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
           <div className={styles.scrim} onClick={() => react("close")}>
             <div className={styles.card} onClick={(e) => e.stopPropagation()}>
               <p className={styles.cardTitle}>{cardContent.title}</p>
-              {card && cardContent.photo && <FeedPhoto id={card.notice.id} inCard />}
+              {card && cardContent.photo && <FeedPhoto id={card.notice.id} className={styles.cardImage} eager />}
               {cardContent.body && <p className={styles.cardBody}>{cardContent.body}</p>}
               <div className={styles.cardActions}>
                 {cardContent.actions.map((action) => (
@@ -382,122 +380,5 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
       {/* The moment the 45 seconds are up (before the server has even heard), until the phone goes dark. */}
       {(over || done) && <WakeModal kind="caught" />}
     </div>
-  );
-}
-
-function FeedPhoto({ id, inCard = false }: { id: string; inCard?: boolean }) {
-  return (
-    <Image
-      className={inCard ? styles.cardImage : styles.image}
-      src={`/feed-photos/${id}.webp`}
-      alt={feedPhotoDescriptions[id]}
-      width={900}
-      height={675}
-      loading={inCard ? "eager" : "lazy"}
-      unoptimized
-    />
-  );
-}
-
-function PostView({ post, liked, onLike, shared, onShare, comment, onComment, name, deadline, feedEnd, serverTime, log }: {
-  post: FeedPost;
-  liked: boolean;
-  onLike: () => void;
-  shared: boolean;
-  onShare: () => void;
-  /** The visitor's own comment on it, once posted. */
-  comment?: string;
-  onComment: (text: string) => void;
-  name: string;
-  deadline: number | null;
-  feedEnd: EventTarget;
-  serverTime: () => number;
-  log: Log;
-}) {
-  const ref = useRef<HTMLElement>(null);
-  const input = useRef<HTMLInputElement>(null);
-  const [saved, setSaved] = useState(false);
-  const [draft, setDraft] = useState("");
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || deadline === null) return;
-    let since: number | null = null;
-    let tick: ReturnType<typeof setInterval> | undefined;
-    let inView = false;
-    const slice = (min: number) => {
-      if (since === null) return;
-      const now = Math.min(serverTime(), deadline);
-      const ms = now - since;
-      if (ms < min) return;
-      since = now;
-      log({ kind: "dwell", tag: post.tag, ms, hue: post.hue }, undefined, now);
-    };
-    const end = () => {
-      slice(MIN_DWELL_MS);
-      since = null;
-      clearInterval(tick);
-    };
-    const sync = () => {
-      if (!inView || document.visibilityState !== "visible" || serverTime() >= deadline) {
-        end();
-      } else if (since === null) {
-        since = serverTime();
-        tick = setInterval(() => slice(DWELL_SLICE_MS), DWELL_SLICE_MS);
-      }
-    };
-    const observer = new IntersectionObserver(([entry]) => {
-      inView = entry.intersectionRatio >= 0.6;
-      // The first time a post comes into view counts as one scrolled (one id per post, so it counts once).
-      if (inView) log({ kind: "scroll", tag: post.tag }, `scroll-${post.key}`);
-      sync();
-    }, { threshold: 0.6 });
-    observer.observe(el);
-    feedEnd.addEventListener("end", end);
-    document.addEventListener("visibilitychange", sync);
-    return () => {
-      observer.disconnect();
-      end();
-      feedEnd.removeEventListener("end", end);
-      document.removeEventListener("visibilitychange", sync);
-    };
-  }, [deadline, feedEnd, log, post, serverTime]);
-
-  return (
-    <article ref={ref} className={styles.post}>
-      <p className={styles.author}>@{post.author}</p>
-      <FeedPhoto id={post.id} />
-      {/* The row under a post, as on the real thing: like, comment, share; save on the right. */}
-      <div className={styles.actions}>
-        <button className={styles.icon} aria-label="Like" aria-pressed={liked} data-on={liked} onClick={onLike}>
-          <svg viewBox="0 0 24 24"><path d="M12 20.5 C 5 15.6 2.5 12.2 2.5 8.7 A 4.7 4.7 0 0 1 12 6.4 A 4.7 4.7 0 0 1 21.5 8.7 C 21.5 12.2 19 15.6 12 20.5 Z" /></svg>
-        </button>
-        <button className={styles.icon} aria-label="Comment" onClick={() => input.current?.focus()}>
-          <svg viewBox="0 0 24 24"><path d="M20.6 16.2 A 9.2 9.2 0 1 0 17 19.6 L 21.3 21 Z" /></svg>
-        </button>
-        <button className={styles.icon} aria-label="Share" aria-pressed={shared} data-on={shared} onClick={onShare}>
-          <svg viewBox="0 0 24 24"><path d="M21.5 3 L 2.5 10.2 L 10 13.6 L 13.6 21.2 Z M 21.5 3 L 10 13.6" /></svg>
-        </button>
-        <button className={`${styles.icon} ${styles.save}`} aria-label="Save" aria-pressed={saved} data-on={saved} onClick={() => setSaved((v) => !v)}>
-          <svg viewBox="0 0 24 24"><path d="M5.5 3 H 18.5 V 21 L 12 15.2 L 5.5 21 Z" /></svg>
-        </button>
-      </div>
-      <p className={styles.caption}><b>{post.author}</b> {post.text}</p>
-      {comment
-        ? <p className={styles.comment}><b>{name || "you"}</b> {comment}</p>
-        : (
-          <form className={styles.commentForm} onSubmit={(event) => {
-            event.preventDefault();
-            const text = draft.trim();
-            if (!text) return;
-            onComment(text);
-            input.current?.blur();
-          }}>
-            <input ref={input} className={styles.commentInput} value={draft} maxLength={80} placeholder="add a comment…"
-              enterKeyHint="send" autoComplete="off" onChange={(event) => setDraft(event.target.value)} />
-            {draft.trim() && <button type="submit" className={styles.commentPost}>post</button>}
-          </form>
-        )}
-    </article>
   );
 }

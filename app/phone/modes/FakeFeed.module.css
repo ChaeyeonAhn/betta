@@ -1,20 +1,28 @@
-/* Full-screen SNS in the installation's black and white. */
+/* Full-screen SNS: Bettagram, a photo app in dark mode (feed/Insta.module.css
+   draws the app). The work's own boxes (the name, the modals) stay mono. */
 
 .root {
+  --paper: #000;
+  --ink: #f5f5f5;
+  --dim: #a8a8a8;
+  --sep: #262626;
+  --link: #0095f6;
+  --red: #ff3040;
   --line: rgb(255 255 255 / 86%);
-  --faint-line: rgb(255 255 255 / 24%);
-  --dim: rgb(255 255 255 / 56%);
+  --top-bar: 50px;
+  --tab-bar: 50px;
   position: fixed;
   inset: 0;
-  background: #000;
-  color: #f4f4f4;
+  background: var(--paper);
+  color: var(--ink);
   font-family: var(--font-sans);
-  font-size: 15px;
+  font-size: 14px;
   text-align: left;
   overflow: hidden;
 }
 
-.root button {
+/* Low specificity, so the app's own button classes win. */
+:where(.root) button {
   font: inherit;
   color: inherit;
   background: none;
@@ -71,250 +79,108 @@
 
 .feed {
   position: absolute;
-  top: env(safe-area-inset-top);
-  bottom: calc(53px + env(safe-area-inset-bottom));
+  top: calc(var(--top-bar) + env(safe-area-inset-top));
+  bottom: calc(var(--tab-bar) + env(safe-area-inset-bottom));
   left: 0;
   right: 0;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
 }
 
-.post {
-  padding: 12px 16px 16px;
-  border-bottom: 1px solid var(--faint-line);
+/* Focused so the keyboard can scroll it, but a phone app shows no ring. */
+.feed:focus {
+  outline: none;
 }
 
-.author {
-  margin: 0 0 8px;
-  font-family: var(--font-mono);
-  font-size: 12px;
-}
-
-/* A photo drawn in lines: frame, a horizon, a sun. Mood posts carry their colour on the horizon. */
-.image,
+/* The picture in a notification's sheet. */
 .cardImage {
   display: block;
   width: 100%;
   height: auto;
+  max-height: 35dvh;
   aspect-ratio: 4 / 3;
   object-fit: cover;
+  border-radius: 8px;
 }
 
-.cardImage {
-  max-height: 35dvh;
-}
-
-/* Like, comment, share, and save on the right: outline icons, filled when on. */
-.actions {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-top: 10px;
-}
-
-.root .icon {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-}
-
-.icon svg {
-  width: 25px;
-  height: 25px;
-  fill: none;
-  stroke: #fff;
-  stroke-width: 1.6;
-  stroke-linejoin: round;
-  stroke-linecap: round;
-}
-
-.icon[data-on="true"] svg {
-  fill: #fff;
-}
-
-.root .icon[aria-label="Like"][data-on="true"] svg {
-  fill: #ff3040;
-  stroke: #ff3040;
-}
-
-.root .save {
-  margin-left: auto;
-}
-
-.caption,
-.comment {
-  margin: 8px 0 0;
-  font-size: 14px;
-  line-height: 1.35;
-}
-
-.caption b,
-.comment b {
-  font-weight: 600;
-}
-
-.commentForm {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 6px;
-}
-
-/* 16px, so iOS doesn't zoom in on focus. */
-.commentInput {
-  flex: 1;
-  min-width: 0;
-  padding: 6px 0;
-  border: 0;
-  border-radius: 0;
-  background: none;
-  color: #fff;
-  font: inherit;
-  font-size: 16px;
-  outline: none;
-}
-
-.commentInput::placeholder {
-  color: var(--dim);
-}
-
-.root .commentPost {
-  color: #6cb4ff;
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.footer {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  z-index: 1;
-  display: flex;
-  justify-content: center;
-  padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
-  background: #000;
-  border-top: 1px solid var(--line);
-}
-
-.root .postButton {
-  padding: 7px 28px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  font-size: 14px;
-}
-
-/* Banners */
-
-.banners {
-  position: absolute;
-  top: calc(8px + env(safe-area-inset-top));
-  left: 8px;
-  right: 8px;
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  pointer-events: none;
-}
-
-.banner {
-  display: flex;
-  align-items: stretch;
-  background: #000;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  pointer-events: auto;
-  animation: drop 180ms ease-out;
-}
-
-@keyframes drop {
-  /* Transform only: if animations are paused (background tab), the banner is still readable. */
-  from {
-    transform: translateY(-12px);
-  }
-}
-
-.root .bannerBody {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 10px 12px;
-  text-align: left;
-}
-
-.root .bannerClose {
-  width: 40px;
-  border-left: 1px solid var(--faint-line);
-  color: var(--dim);
-  font-size: 18px;
-}
-
-.more {
-  align-self: center;
-  padding: 2px 8px;
-  border: 1px solid var(--line);
-  background: #000;
-  border-radius: 10px;
-  font-size: 11px;
-}
-
-/* Card */
+/* A notification, opened: a sheet that slides up from the bottom, as the app's
+   message and follow-request sheets do. */
 
 .scrim {
   position: absolute;
   inset: 0;
   z-index: 3;
-  display: grid;
-  place-items: center;
-  padding: 20px;
-  background: rgb(0 0 0 / 72%);
+  display: flex;
+  align-items: flex-end;
+  background: rgb(0 0 0 / 55%);
+  animation: scrimIn 200ms ease-out;
 }
 
 .card {
   width: 100%;
-  max-width: 320px;
-  padding: 16px;
-  background: #000;
-  border: 1px solid var(--line);
-  border-radius: 12px;
+  padding: 10px 16px calc(18px + env(safe-area-inset-bottom));
+  background: var(--sep);
+  border-radius: 16px 16px 0 0;
+  animation: sheetUp 260ms cubic-bezier(.2, .9, .3, 1);
+}
+
+/* The grabber. */
+.card::before {
+  content: "";
+  display: block;
+  width: 36px;
+  height: 4px;
+  margin: 0 auto 14px;
+  border-radius: 2px;
+  background: #555;
+}
+
+@keyframes scrimIn {
+  from { opacity: 0; }
+}
+
+@keyframes sheetUp {
+  from { transform: translateY(100%); }
 }
 
 .cardTitle {
   margin: 0 0 10px;
-  font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
 }
 
 .cardBody {
   margin: 10px 0 0;
-  color: var(--dim);
+  color: var(--ink);
+  font-size: 15px;
+  text-align: center;
 }
 
 .cardActions {
   display: flex;
   gap: 8px;
-  margin-top: 14px;
+  margin-top: 18px;
 }
 
-.root .action,
-.root .actionGhost {
+.action,
+.actionGhost {
   flex: 1;
-  padding: 10px 0;
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  padding: 11px 0;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
   text-align: center;
 }
 
-.root .action {
-  background: #fff;
-  color: #000;
+.action {
+  background: var(--link);
+  color: #fff;
 }
 
-.root .actionGhost {
-  color: var(--dim);
+.actionGhost {
+  background: #3a3a3a;
+  color: var(--ink);
 }
 
 .intro form {
