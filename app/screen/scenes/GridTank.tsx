@@ -35,6 +35,7 @@ import {
   type Material,
   MathUtils,
   type Mesh,
+  OrthographicCamera,
   PerspectiveCamera,
   ShaderMaterial,
 } from "three";
@@ -45,7 +46,7 @@ import { crackLines } from "./cracks";
 import { GridFillerFish } from "./GridFillerFish";
 import { GridReaction, type GridReactionEvent } from "./GridReaction";
 import { GrowOrbit } from "./GrowOrbit";
-import { GRID_CAMERA_DISTANCE, GRID_FISH, helperSpot, STAGE_H, STAGE_W, type createGridLayout, type GridHandoff } from "./gridLayout";
+import { GRID_CAMERA_DISTANCE, GRID_FISH, gridScale, helperSpot, STAGE_H, STAGE_W, type createGridLayout, type GridHandoff } from "./gridLayout";
 import { swimmingPitch } from "./swimmingPitch";
 import { ENTER_MS, ESCAPE_BREAK_MS, ESCAPE_CRACKS_MS, ESCAPE_SLOWER } from "./wake";
 
@@ -99,6 +100,8 @@ const smooth = (t: number) => t * t * (3 - 2 * t);
 
 /** Its cage's front edges go over this long once it breaks. */
 const ESCAPE_CUT_MS = 250;
+/** The wake's placeholder wanders on its way to the glass for this long (s), less and less. */
+const LINGER_S = 8;
 const ESCAPE_GENOME: Genome = { hue: 0, saturation: 0, finLength: 0.65, boundary: 0.5, sociability: 0.5 };
 const ESCAPE_ID = "escape";
 /** Cell shake: kick per degree turned (share of a cell), spring, damping, furthest it goes. */
@@ -233,7 +236,7 @@ function buildGrid(layout: Layout, occupied: ReadonlySet<number>, wide: boolean,
  * `leaving`: only the cubes and the fading bettas, on a clear background, so
  * the open tank shows through while the grid fades away.
  */
-export function GridTank({ players, layout, fillStart = null, full = false, pov, outside, leaving = false, reactions = [], handoff, looks, shake, escapeFrom = null, buildStart = null }: {
+export function GridTank({ players, layout, fillStart = null, full = false, pov, outside, leaving = false, reactions = [], handoff, looks, shake, escapeFrom = null, buildStart = null, ortho = false }: {
   players: GridPlayer[];
   layout: Layout;
   fillStart?: number | null;
@@ -252,6 +255,8 @@ export function GridTank({ players, layout, fillStart = null, full = false, pov,
   escapeFrom?: number | null;
   /** Projection, after the dive: local epoch ms the cages start to appear one by one (null = all there). */
   buildStart?: number | null;
+  /** The projection's view through an orthographic camera (phones keep theirs). */
+  ortho?: boolean;
 }) {
   const wide = !pov;
   const occupiedKey = players.map((p) => p.slot).sort((a, b) => a - b).join(",");
@@ -301,9 +306,10 @@ export function GridTank({ players, layout, fillStart = null, full = false, pov,
     : outside ? (DEPTH_ROWS * Z_PITCH + 3) * side
     : GRID_CAMERA_DISTANCE + (DEPTH_ROWS * Z_PITCH + 1) * side;
   const fogNear = pov ? side * 0.6 : outside ? side * 1.6 : GRID_CAMERA_DISTANCE + side * 0.7;
+  const projectionOrtho = ortho && !pov && !outside;
 
   return (
-    <BettaCanvas background={null} distance={GRID_CAMERA_DISTANCE} scenery={(
+    <BettaCanvas background={null} distance={GRID_CAMERA_DISTANCE} orthographic={projectionOrtho} scenery={(
       <>
         {!leaving && <PaintedWater variant={pov || outside ? "deep" : "seabed"} followCamera={!!pov} />}
         {pov && <PovCamera center={cubeCenter(stagePoint(slots[pov.slot].x, slots[pov.slot].y), side)} side={side}
@@ -331,7 +337,7 @@ export function GridTank({ players, layout, fillStart = null, full = false, pov,
         <Escape from={escapeFrom} slot={escapeSlot} target={escapeTarget} layout={layout} leaving={leaving} />
       )}
       {players.map((player) => player.broken && player.genome && player.id !== me && (
-        <FreeBetta key={player.id} player={player} genome={player.genome} layout={layout} leaving={leaving} handoff={handoff} />
+        <FreeBetta key={player.id} player={player} genome={player.genome} layout={layout} leaving={leaving} handoff={handoff} ortho={projectionOrtho} />
       ))}
     </BettaCanvas>
   );
@@ -483,7 +489,7 @@ function useReachedAt(at: number | null) {
  * A betta whose cell broke: it swims out through the open front to the glass
  * of the cell its visitor helps, waits there, and moves on when that one breaks.
  */
-function FreeBetta({ player, genome, layout, leaving, handoff, gray = false, slower = 1 }: {
+function FreeBetta({ player, genome, layout, leaving, handoff, gray = false, slower = 1, linger = false, ortho = false }: {
   player: GridPlayer;
   genome: Genome;
   layout: Layout;
@@ -493,6 +499,10 @@ function FreeBetta({ player, genome, layout, leaving, handoff, gray = false, slo
   gray?: boolean;
   /** Swims the same path this many times slower (the wake's placeholder). */
   slower?: number;
+  /** Lingers on the way, wandering in slow loops that narrow onto the glass (the wake's placeholder). */
+  linger?: boolean;
+  /** The projection is orthographic: what it shows is the fish's own x, y and size. */
+  ortho?: boolean;
 }) {
   const { slots, side } = layout;
   const group = useRef<Group>(null);
@@ -501,7 +511,7 @@ function FreeBetta({ player, genome, layout, leaving, handoff, gray = false, slo
   const spot = helperSpot(player.id, target, side);
   const [goalX, goalY] = stagePoint(spot.x, spot.y);
   goal.current = [goalX, goalY, spot.z];
-  const motion = useRef<{ p: Point; v: Point; dir: 1 | -1 } | null>(null);
+  const motion = useRef<{ p: Point; v: Point; dir: 1 | -1; since: number } | null>(null);
   const [fadeFrom] = useState(Date.now);
 
   useFrame(({ clock }, delta) => {
@@ -509,12 +519,22 @@ function FreeBetta({ player, genome, layout, leaving, handoff, gray = false, slo
     if (!object) return;
     const dt = Math.min(delta, 0.05);
     const home = cubeCenter(stagePoint(slots[player.slot].x, slots[player.slot].y), side);
-    const m = motion.current ??= { p: leaving ? [...goal.current] : home, v: [0, 0, 0], dir: 1 };
+    const m = motion.current ??= { p: leaving ? [...goal.current] : home, v: [0, 0, 0], dir: 1, since: clock.elapsedTime };
     if (!leaving) {
+      // Lingering: the goal wanders in slow, uneven loops around the glass, narrowing to nothing over LINGER_S,
+      // so the fish dawdles and curves its way there instead of making straight for it.
+      const s = clock.elapsedTime - m.since;
+      const left = linger ? Math.max(0, 1 - s / LINGER_S) : 0;
+      const wander = left * left * (3 - 2 * left) * side;
+      const aim: Point = [
+        goal.current[0] + wander * (1.3 * Math.sin(s * 0.62 + 0.4) + 0.4 * Math.sin(s * 1.37)),
+        goal.current[1] + wander * (0.7 * Math.sin(s * 0.83 + 2.1) + 0.25 * Math.sin(s * 1.9 + 1)),
+        goal.current[2] + wander * 0.6 * Math.sin(s * 0.47 + 1.3),
+      ];
       // A soft spring with a speed limit: it leaves its cell in a hurry and settles at the glass.
       // Slower by k: the spring's stiffness over k², its damping and speed limit over k.
       const stiff = 5 / (slower * slower), damp = 3.4 / slower, limit = 320 / slower;
-      for (let i = 0; i < 3; i++) m.v[i] += ((goal.current[i] - m.p[i]) * stiff - m.v[i] * damp) * dt;
+      for (let i = 0; i < 3; i++) m.v[i] += ((aim[i] - m.p[i]) * stiff - m.v[i] * damp) * dt;
       const speed = Math.hypot(...m.v);
       if (speed > limit) m.v = m.v.map((v) => v * limit / speed) as Point;
       for (let i = 0; i < 3; i++) m.p[i] += m.v[i] * dt;
@@ -529,7 +549,7 @@ function FreeBetta({ player, genome, layout, leaving, handoff, gray = false, slo
     // Climbing or diving to another row, it leans into it without standing on its tail.
     object.rotation.z = MathUtils.clamp(swimmingPitch(m.v[0], -m.v[1]), -0.55, 0.55);
     // Seen from the projection's resting camera.
-    const scale = GRID_CAMERA_DISTANCE / (GRID_CAMERA_DISTANCE - object.position.z);
+    const scale = gridScale(-object.position.z, ortho);
     handoff?.set(player.id, {
       x: STAGE_W / 2 + object.position.x * scale,
       y: STAGE_H / 2 - object.position.y * scale,
@@ -581,7 +601,7 @@ function Escape({ from, slot, target, layout, leaving }: {
   }
   return (
     <FreeBetta player={{ id: ESCAPE_ID, genome: ESCAPE_GENOME, slot, broken: true, helping: target }}
-      genome={ESCAPE_GENOME} layout={layout} leaving={leaving} gray slower={ESCAPE_SLOWER} />
+      genome={ESCAPE_GENOME} layout={layout} leaving={leaving} gray slower={ESCAPE_SLOWER} linger />
   );
 }
 
@@ -626,8 +646,18 @@ function ProjectionCamera({ elapsed, pullBack, side, shake }: {
       camera.position.y = amount * (Math.sin(t * 0.53 + 1) * 1.6 + Math.sin(t * 17.9) * 0.5);
     }
     const target = GRID_CAMERA_DISTANCE * (pullBack ? zoomAt(elapsed()) : 1);
-    const z = camera.position.z;
-    camera.position.z = pullBack ? target : z + (target - z) * Math.min(1, delta * 1.4);
+    if (camera instanceof OrthographicCamera) {
+      // No distance to pull back through: zoom out by the same factor instead.
+      const zoom = GRID_CAMERA_DISTANCE / target;
+      const next = pullBack ? zoom : camera.zoom + (zoom - camera.zoom) * Math.min(1, delta * 1.4);
+      if (Math.abs(next - camera.zoom) > 1e-5) {
+        camera.zoom = next;
+        camera.updateProjectionMatrix();
+      }
+    } else {
+      const z = camera.position.z;
+      camera.position.z = pullBack ? target : z + (target - z) * Math.min(1, delta * 1.4);
+    }
     if (scene.fog instanceof Fog) {
       scene.fog.near = camera.position.z + side * 0.7;
       scene.fog.far = camera.position.z + (DEPTH_ROWS * Z_PITCH + 1) * side;

@@ -33,7 +33,7 @@ import { createEncounters } from "./encounters";
 import { createMeetBubbles } from "./meetBubbles";
 import { growIcons } from "./wake";
 import {
-  createGridLayout, GRID_CAMERA_DISTANCE, GRID_FISH, projectedFishCenter, STAGE_H, STAGE_W, type GridHandoff,
+  createGridLayout, GRID_FISH, gridScale, projectedFishCenter, STAGE_H, STAGE_W, type GridHandoff,
 } from "./gridLayout";
 import styles from "./Open.module.css";
 import { swimmingPitch } from "./swimmingPitch";
@@ -85,12 +85,14 @@ type Fish = {
  * still until this tank has drawn its first frame (`onReady`), so the grid can
  * fade over them without a jump.
  */
-export function Open({ players, gridSize, socket, handoff, onReady }: {
+export function Open({ players, gridSize, socket, handoff, onReady, ortho = false }: {
   players: PlayerView[];
   gridSize: number;
   socket: RefObject<BettaSocket | null>;
   handoff?: GridHandoff;
   onReady?: () => void;
+  /** The grid it takes over from was orthographic: fish in their cells showed at full size, in place. */
+  ortho?: boolean;
 }) {
   const bettas = players.filter((p) => p.genome);
   const steering = useSteering(bettas);
@@ -133,9 +135,9 @@ export function Open({ players, gridSize, socket, handoff, onReady }: {
     const { slots, side } = opening;
     const start = p.slot === null ? undefined : slots[p.slot];
     // Out of its cell on the grid: wherever it had swum to. Otherwise the grid still showed it in its cell.
-    const inCell = side * GRID_FISH * GRID_CAMERA_DISTANCE / (GRID_CAMERA_DISTANCE + side / 2);
+    const inCell = side * GRID_FISH * gridScale(side / 2, ortho);
     const seen = !firstFrame ? undefined
-      : handoff?.get(p.id) ?? (start ? { ...projectedFishCenter(start, side), size: inCell } : undefined);
+      : handoff?.get(p.id) ?? (start ? { ...projectedFishCenter(start, side, ortho), size: inCell } : undefined);
     const preferredDepth = 130 + Math.random() * 520;
     let c = { x: Math.random() < 0.5 ? -FISH : STAGE_W + FISH, y: STAGE_H * (0.2 + Math.random() * 0.6) };
     let depth = preferredDepth;

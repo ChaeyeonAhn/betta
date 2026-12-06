@@ -2,7 +2,7 @@
 
 import { useFrame, useLoader } from "@react-three/fiber";
 import { Suspense, useLayoutEffect, useRef } from "react";
-import { PerspectiveCamera, SRGBColorSpace, TextureLoader, type Sprite } from "three";
+import { OrthographicCamera, PerspectiveCamera, SRGBColorSpace, TextureLoader, type Sprite } from "three";
 import { iconAspect, iconUrl } from "@/app/_components/surfaceIconImages";
 import type { ReactionKind } from "@/lib/protocol";
 import { STAGE_H } from "./gridLayout";
@@ -68,7 +68,9 @@ function ReactionSprite({ reaction, side, base }: {
     const height = width / iconAspect(reaction.kind);
     // The frame's top edge at this depth, wherever the camera has moved to.
     const z = base[2] + side * 0.1;
-    const top = camera instanceof PerspectiveCamera ? camera.position.y + (camera.position.z - z) * halfTan(camera.fov) : Infinity;
+    const top = camera instanceof PerspectiveCamera ? camera.position.y + (camera.position.z - z) * halfTan(camera.fov)
+      : camera instanceof OrthographicCamera ? camera.position.y + camera.top / camera.zoom
+      : Infinity;
     object.visible = seconds >= 0 && base[1] + y - height < top;
     if (!object.visible) return;
     const pop = 0.7 + 0.3 * Math.sin(Math.min(seconds * 6, 1) * Math.PI * 0.5);

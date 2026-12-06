@@ -18,6 +18,7 @@ export function BettaCanvas({
   dpr = 1,
   background = "#000",
   gl,
+  orthographic = false,
 }: {
   children: ReactNode;
   scenery?: ReactNode;
@@ -27,16 +28,23 @@ export function BettaCanvas({
   background?: string | null;
   /** Renderer options, e.g. preserveDrawingBuffer to read the picture back. */
   gl?: { preserveDrawingBuffer?: boolean; alpha?: boolean };
+  /**
+   * An orthographic camera instead: no perspective, 1 unit = 1 px at any depth
+   * (the projection's grid, `O` on /screen). Changing it remounts the canvas.
+   */
+  orthographic?: boolean;
 }) {
   const fov = 2 * Math.atan(viewHeight / (2 * distance)) * 180 / Math.PI;
   return (
     <Canvas
+      key={orthographic ? "orthographic" : "perspective"}
+      orthographic={orthographic}
       aria-hidden
       dpr={dpr}
       gl={gl}
       style={{ position: "absolute", inset: 0, pointerEvents: "none" }}
       resize={{ offsetSize: true }}
-      camera={{ position: [0, 0, distance], fov, near: 10, far: 6400 }}
+      camera={orthographic ? { position: [0, 0, distance], zoom: 1, near: 10, far: 6400 } : { position: [0, 0, distance], fov, near: 10, far: 6400 }}
     >
       {background && <color attach="background" args={[background]} />}
       <hemisphereLight args={["#f7fbff", "#6f7995", 2.1]} />

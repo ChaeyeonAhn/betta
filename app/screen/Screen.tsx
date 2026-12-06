@@ -17,6 +17,7 @@ import { useWakeAudio } from "./useWakeAudio";
 import styles from "./screen.module.css";
 
 const GRID_FADE_MS = 2200;
+const ORTHO_KEY = "betta-grid-ortho";
 const MAX_REACTIONS = 240;
 /** A phone turning this many degrees between two samples makes its cell creak; one creak at a time in the room. */
 const CREAK_DEG = 12;
@@ -29,13 +30,18 @@ type Props = {
 };
 
 // Admin keys (not shown anywhere): Space or → = next stage, Shift+Space = skip to born,
-// R = reset, X = drop disconnected phones, P = open or close the setup panel (ProjectionControls).
+// R = reset, X = drop disconnected phones, P = open or close the setup panel (ProjectionControls),
+// O = the grid through an orthographic camera, or back to perspective (kept in localStorage).
 export function Screen({ room, adminKey, socketUrl }: Props) {
   const hello = useMemo<Hello>(() => ({ role: "screen", room, adminKey }), [room, adminKey]);
   const { state, clockOffset, connected, socket } = useBetta(hello, socketUrl);
   const [diveArmed, setDiveArmed] = useState(false);
   const onDiveEnd = useCallback(() => setDiveArmed(false), []);
   const frame = useRef<HTMLDivElement>(null);
+  const [ortho, setOrtho] = useState(false);
+  useEffect(() => {
+    try { setOrtho(localStorage.getItem(ORTHO_KEY) === "1"); } catch {}
+  }, []);
   const [reactions, setReactions] = useState<GridReactionEvent[]>([]);
   const nextReactionId = useRef(0);
   useEffect(preloadGridReactions, []);
@@ -108,6 +114,14 @@ export function Screen({ room, adminKey, socketUrl }: Props) {
     // By physical key (event.code), so a Korean (or any other) input mode doesn't turn R into ㄱ.
     const onKey = (event: KeyboardEvent) => {
       if (event.repeat) return;
+      if (event.code === "KeyO" && !(event.target instanceof HTMLInputElement)) {
+        setOrtho((value) => {
+          try { localStorage.setItem(ORTHO_KEY, value ? "0" : "1"); } catch {}
+          return !value;
+        });
+        event.preventDefault();
+        return;
+      }
       const advance = event.code === "Space" || event.code === "ArrowRight";
       // A control in the setup panel keeps focus after a click. Space and → still advance (and
       // let go of it, so its keyup can't press "Initial setup"); the arrow and letter keys stay its own.
@@ -171,13 +185,13 @@ export function Screen({ room, adminKey, socketUrl }: Props) {
     <main className={styles.root} data-stage={stage} data-connected={connected}>
       <div ref={frame} className={styles.frame} style={{ width: STAGE_W, height: STAGE_H }}>
         {stage === "open" && state && (
-          <Open players={players} gridSize={state.gridSize} socket={socket} handoff={handoff.current} onReady={onOpenReady} />
+          <Open players={players} gridSize={state.gridSize} socket={socket} handoff={handoff.current} onReady={onOpenReady} ortho={ortho} />
         )}
         {gridState && (
           <div key={gridState.roundId} className={styles.gridLayer} data-leaving={!caged && openReady}
             style={{ animationDuration: `${GRID_FADE_MS}ms` }}>
             <Grid state={gridState} clockOffset={clockOffset} handoff={handoff.current} leaving={!caged && openReady}
-              looks={looks.current}
+              looks={looks.current} ortho={ortho}
               reactions={caged ? reactions.filter(({ roundId }) => roundId === gridState.roundId) : undefined} />
           </div>
         )}
