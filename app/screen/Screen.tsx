@@ -31,7 +31,7 @@ type Props = {
 
 // Admin keys (not shown anywhere): Space or → = next stage, Shift+Space = skip to born,
 // R = reset, X = drop disconnected phones, P = open or close the setup panel (ProjectionControls),
-// O = the grid through an orthographic camera, or back to perspective (kept in localStorage).
+// O (or 0) = the grid through an orthographic camera, or back to perspective (kept in localStorage).
 export function Screen({ room, adminKey, socketUrl }: Props) {
   const hello = useMemo<Hello>(() => ({ role: "screen", room, adminKey }), [room, adminKey]);
   const { state, clockOffset, connected, socket } = useBetta(hello, socketUrl);
@@ -114,7 +114,7 @@ export function Screen({ room, adminKey, socketUrl }: Props) {
     // By physical key (event.code), so a Korean (or any other) input mode doesn't turn R into ㄱ.
     const onKey = (event: KeyboardEvent) => {
       if (event.repeat) return;
-      if (event.code === "KeyO" && !(event.target instanceof HTMLInputElement)) {
+      if ((event.code === "KeyO" || event.code === "Digit0" || event.code === "Numpad0") && !(event.target instanceof HTMLInputElement)) {
         setOrtho((value) => {
           try { localStorage.setItem(ORTHO_KEY, value ? "0" : "1"); } catch {}
           return !value;

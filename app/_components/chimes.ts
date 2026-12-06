@@ -10,6 +10,7 @@
 //   notify   a phone's notification, bright and unfiltered, to make the room look down
 //   bloom    the phone's betta becoming its adult: a low swell and a slow rising bell
 //   cardIn   the betta card arriving: two soft bell notes
+//   joined   a new visitor's icon landing in the lobby pool: one bell, like the subtitle's
 //   release  the grid going and the open tank coming: the last glass falling,
 //            water rushing open, a low swell and a bright chord over it
 //
@@ -233,5 +234,12 @@ export function release() {
     wash.triggerAttackRelease(3, now + 0.1, 0.9);
     swell.triggerAttackRelease(["D2", "A2", "D3"], 3.2, now + 0.2, 0.7);
     swell.triggerAttackRelease(["D5", "F#5", "A5", "E6"], 2.6, now + 1.1, 0.35);
+  });
+}
+
+/** A new visitor's icon landing in the lobby pool: one bell, the subtitle's, held a little. */
+export function joined() {
+  play(({ bell }, now) => {
+    bell.triggerAttackRelease("C5", 0.9, now, 0.6);
   });
 }

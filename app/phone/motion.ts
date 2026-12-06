@@ -6,9 +6,19 @@
 
 type Orientation = { requestPermission?: () => Promise<string> };
 
+let asked = false;
+
 /** Must run inside a tap. Resolves once answered (or at once where nothing needs asking). */
 export function requestMotion(): Promise<void> {
-  const ask = (window.DeviceOrientationEvent as unknown as Orientation | undefined)?.requestPermission;
-  if (!ask) return Promise.resolve();
-  return ask().then(() => {}, () => {});
+  asked = true;
+  const Orientation = window.DeviceOrientationEvent as unknown as Orientation | undefined;
+  if (!Orientation?.requestPermission) return Promise.resolve();
+  return Orientation.requestPermission().then(() => {}, () => {});
 }
+
+/**
+ * True once the start screen has asked. After that a silent sensor is not
+ * waiting for a tap (iOS over plain http, or access refused), so the pages
+ * show their own icon (turn, tilt) instead of a tap, and dragging still works.
+ */
+export const motionAsked = () => asked;

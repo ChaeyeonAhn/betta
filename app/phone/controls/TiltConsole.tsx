@@ -12,8 +12,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Hint } from "@/app/_components/Hint";
+import { loadSound, playSound } from "@/app/_components/sound";
 import type { Steer } from "@/lib/protocol";
 import { useTilt } from "../useTilt";
+import { motionAsked } from "../motion";
 import styles from "./controls.module.css";
 
 const RADIUS = 110;
@@ -23,6 +25,9 @@ const DEAD = 0.08;
 /** The tilt icon shows this long once the sensor speaks, then only while the phone is upright. */
 const HINT_MS = 6000;
 const TAP_SLOP = 8;
+/** A bubble when the steering swings to a new direction (or starts from level), at most this often. */
+const BUBBLE_GAP_MS = 1500;
+const BUBBLE_TURN_COS = 0.5;
 
 const ease = (v: number) => {
   const size = Math.max(0, (Math.abs(v) - DEAD) / (1 - DEAD));
@@ -30,7 +35,9 @@ const ease = (v: number) => {
 };
 
 export function TiltConsole({ onSteer }: { onSteer: (steer: Steer) => void }) {
-  const { tilt, active, needsTap, upright } = useTilt({ flat: true });
+  const { tilt, active, needsTap: waiting, upright } = useTilt({ flat: true });
+  // Once the start screen has asked, a silent sensor isn't waiting for a tap: dragging the ring steers.
+  const needsTap = waiting && !motionAsked();
   const pad = useRef<HTMLDivElement>(null);
   const dot = useRef<HTMLDivElement>(null);
   const arrows = useRef<(HTMLDivElement | null)[]>([]);
@@ -48,6 +55,30 @@ export function TiltConsole({ onSteer }: { onSteer: (steer: Steer) => void }) {
     if (!active) return { x: 0, y: 0 };
     return { x: ease(tilt.current.x), y: ease(tilt.current.y) };
   };
+
+  // Bubbles as the betta swings round: a fresh push from level, or a turn of more than 60°.
+  useEffect(() => {
+    let gulp: AudioBuffer | null = null;
+    loadSound("/audio/bubbles/bubble-gulp-phone.mp3").then((buffer) => { gulp = buffer; }).catch(() => {});
+    let heading: Steer | null = null;
+    let quietUntil = 0;
+    const timer = setInterval(() => {
+      const steer = current();
+      const size = Math.hypot(steer.x, steer.y);
+      if (size < 0.25) {
+        heading = null;
+        return;
+      }
+      const now = performance.now();
+      const turned = !heading || (steer.x * heading.x + steer.y * heading.y) / size < BUBBLE_TURN_COS;
+      if (size > 0.5 && turned && now > quietUntil) {
+        quietUntil = now + BUBBLE_GAP_MS;
+        heading = { x: steer.x / size, y: steer.y / size };
+        if (gulp) playSound(gulp, { rate: 0.92 + Math.random() * 0.16, gain: 0.7, pan: steer.x * 0.6 });
+      }
+    }, 100);
+    return () => clearInterval(timer);
+  }, [active]);
 
   useEffect(() => {
     const timer = setInterval(() => onSteer(current()), SEND_MS);

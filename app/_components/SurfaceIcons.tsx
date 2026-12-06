@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { PlaneGeometry, TextureLoader, type BufferGeometry, type Mesh, type ShaderMaterial, type Texture } from "three";
 import { iconMaterial, splashMaterial, type Uniform } from "./surfaceIconMaterial";
 import { ICON_KINDS, iconAspect, iconGeometry, iconUrl, type SurfaceIconKind } from "./surfaceIconImages";
+import { joined } from "./chimes";
 import { ENTRY_EYE, ENTRY_PITCH, ENTRY_RAY, WATER_SURFACE_Y, entryCamera } from "./waterEntry";
 
 export type EntryClock = { waterTime: Uniform<number>; diveProgress: Uniform<number> };
@@ -18,6 +19,8 @@ const AMBIENT_SIZE = [0.12, 0.16] as const;
 /** The speech bubble is wide; it is sized by height, so it gets less of it. */
 const MESSAGE_SCALE = 0.85;
 const PERSON_SIZE = 0.18;
+/** Several landing together are heard one after another, this far apart. */
+const JOIN_GAP_MS = 450;
 /** Lift of the icon's centre over the local wave, in icon heights. People ride higher so their shoulders show. */
 const FLOAT = 0.32;
 const PERSON_FLOAT = 0.44;
@@ -159,6 +162,16 @@ export function SurfaceIcons({ clock, floaters }: { clock: EntryClock; floaters:
   const liveSplashes = useRef(splashes);
   liveSplashes.current = splashes;
   const splashKey = useRef(0);
+  // Landings waiting for their bell, rung one at a time.
+  const joinQueue = useRef(0);
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (joinQueue.current <= 0) return;
+      joinQueue.current--;
+      joined();
+    }, JOIN_GAP_MS);
+    return () => clearInterval(timer);
+  }, []);
 
   useLayoutEffect(() => {
     const preference = matchMedia("(prefers-reduced-motion: reduce)");
@@ -252,6 +265,8 @@ export function SurfaceIcons({ clock, floaters }: { clock: EntryClock; floaters:
           icon.lift = target;
           icon.liftV *= PLUNGE;
           splashed.push({ key: ++splashKey.current, at: now, material: splashMaterial(clock.waterTime, icon.x, icon.z, SPLASH_RADIUS) });
+          // "I'm in": one bell, like the subtitle's (one at a time when several land together).
+          joinQueue.current++;
         }
       } else {
         icon.spin *= Math.exp(-dt * 2.2);

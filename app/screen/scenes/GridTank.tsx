@@ -101,7 +101,7 @@ const smooth = (t: number) => t * t * (3 - 2 * t);
 /** Its cage's front edges go over this long once it breaks. */
 const ESCAPE_CUT_MS = 250;
 /** The wake's placeholder wanders on its way to the glass for this long (s), less and less. */
-const LINGER_S = 8;
+const LINGER_S = 7;
 const ESCAPE_GENOME: Genome = { hue: 0, saturation: 0, finLength: 0.65, boundary: 0.5, sociability: 0.5 };
 const ESCAPE_ID = "escape";
 /** Cell shake: kick per degree turned (share of a cell), spring, damping, furthest it goes. */
@@ -293,13 +293,15 @@ export function GridTank({ players, layout, fillStart = null, full = false, pov,
     const t = sinceBreak();
     return t < 0 ? 1 : Math.max(0, 1 - t / ESCAPE_CUT_MS);
   }, [sinceBreak]);
-  // The grey fish heads for the nearest visitor whose glass is still closed.
+  // The grey fish always ends in front of a visitor's cell: the nearest one whose glass
+  // is still closed, else the nearest visitor's cell at all; only with no visitor seated does it stay.
   const escapeSlot = grid.escape?.slot;
-  const escapeTarget = escapeSlot === undefined ? undefined : players
-    .filter((player) => player.genome && !player.broken)
-    .map((player) => player.slot)
-    .sort((a, b) => Math.hypot(slots[a].x - slots[escapeSlot].x, slots[a].y - slots[escapeSlot].y)
-      - Math.hypot(slots[b].x - slots[escapeSlot].x, slots[b].y - slots[escapeSlot].y))[0] ?? escapeSlot;
+  const nearestTo = (from: number) => (a: number, b: number) =>
+    Math.hypot(slots[a].x - slots[from].x, slots[a].y - slots[from].y) - Math.hypot(slots[b].x - slots[from].x, slots[b].y - slots[from].y);
+  const escapeTarget = escapeSlot === undefined ? undefined
+    : players.filter((player) => player.genome && !player.broken).map((player) => player.slot).sort(nearestTo(escapeSlot))[0]
+      ?? players.map((player) => player.slot).filter((slot) => slot !== escapeSlot).sort(nearestTo(escapeSlot))[0]
+      ?? escapeSlot;
   // Fog distances are measured from the camera: the middle of a cell, in front
   // of the glass, or the projection's camera, which moves (ProjectionCamera keeps the fog with it).
   const endOfGrid = pov ? (DEPTH_ROWS * Z_PITCH + 2) * side
@@ -489,7 +491,7 @@ function useReachedAt(at: number | null) {
  * A betta whose cell broke: it swims out through the open front to the glass
  * of the cell its visitor helps, waits there, and moves on when that one breaks.
  */
-function FreeBetta({ player, genome, layout, leaving, handoff, gray = false, slower = 1, linger = false, ortho = false }: {
+function FreeBetta({ player, genome, layout, leaving, handoff, gray = false, slower = 1, linger = false, ortho = false, front = false }: {
   player: GridPlayer;
   genome: Genome;
   layout: Layout;
@@ -503,12 +505,14 @@ function FreeBetta({ player, genome, layout, leaving, handoff, gray = false, slo
   linger?: boolean;
   /** The projection is orthographic: what it shows is the fish's own x, y and size. */
   ortho?: boolean;
+  /** Settle square in front of the glass's middle (the wake's placeholder), not off to one side like a helper. */
+  front?: boolean;
 }) {
   const { slots, side } = layout;
   const group = useRef<Group>(null);
   const target = slots[player.helping ?? player.slot] ?? slots[player.slot];
   const goal = useRef<Point>([0, 0, 0]);
-  const spot = helperSpot(player.id, target, side);
+  const spot = front ? { x: target.x, y: target.y + side * 0.06, z: side * 0.42 } : helperSpot(player.id, target, side);
   const [goalX, goalY] = stagePoint(spot.x, spot.y);
   goal.current = [goalX, goalY, spot.z];
   const motion = useRef<{ p: Point; v: Point; dir: 1 | -1; since: number } | null>(null);
@@ -525,7 +529,7 @@ function FreeBetta({ player, genome, layout, leaving, handoff, gray = false, slo
       // so the fish dawdles and curves its way there instead of making straight for it.
       const s = clock.elapsedTime - m.since;
       const left = linger ? Math.max(0, 1 - s / LINGER_S) : 0;
-      const wander = left * left * (3 - 2 * left) * side;
+      const wander = left * left * (3 - 2 * left) * side * 0.8;
       const aim: Point = [
         goal.current[0] + wander * (1.3 * Math.sin(s * 0.62 + 0.4) + 0.4 * Math.sin(s * 1.37)),
         goal.current[1] + wander * (0.7 * Math.sin(s * 0.83 + 2.1) + 0.25 * Math.sin(s * 1.9 + 1)),
@@ -601,7 +605,7 @@ function Escape({ from, slot, target, layout, leaving }: {
   }
   return (
     <FreeBetta player={{ id: ESCAPE_ID, genome: ESCAPE_GENOME, slot, broken: true, helping: target }}
-      genome={ESCAPE_GENOME} layout={layout} leaving={leaving} gray slower={ESCAPE_SLOWER} linger />
+      genome={ESCAPE_GENOME} layout={layout} leaving={leaving} gray slower={ESCAPE_SLOWER} linger front />
   );
 }
 

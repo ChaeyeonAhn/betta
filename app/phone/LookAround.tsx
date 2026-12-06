@@ -10,6 +10,7 @@ import { Hint } from "@/app/_components/Hint";
 import { WaterBackdrop } from "@/app/_components/PaintedWater";
 import styles from "./LookAround.module.css";
 import { useDeviceLook } from "./useDeviceLook";
+import { motionAsked } from "./motion";
 
 /** Degrees of turn from where the visitor started to the panorama's edge. */
 const RANGE = 45;
@@ -19,7 +20,7 @@ export function LookAround() {
   return (
     <main className={styles.root} {...handlers}>
       <WaterBackdrop look={() => look.current.yaw / RANGE} />
-      <Hint kind={needsTap ? "tap" : "turn"} />
+      <Hint kind={needsTap && !motionAsked() ? "tap" : "turn"} />
     </main>
   );
 }

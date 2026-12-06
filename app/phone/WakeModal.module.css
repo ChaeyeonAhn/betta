@@ -27,6 +27,10 @@
   animation-duration: 1200ms;
 }
 
+.root[data-instant="true"] {
+  animation: none;
+}
+
 .root[data-kind="question"] {
   background: rgb(3 5 10 / 60%);
 }

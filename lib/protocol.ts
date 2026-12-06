@@ -245,7 +245,7 @@ export type ServerToClient = {
   rejected: (reason: { reason: string }) => void;
 };
 
-export const FEED_MS = 45_000;
+export const FEED_MS = 60_000;
 
 /**
  * Grid stage: each cell breaks on its own at TAPS_PER_PLAYER taps (its owner's

@@ -6,6 +6,8 @@ import { BANNER_MS, NOTICES, POSTS, feedPage, noticeSchedule, personalize, type 
 import { FEED_MS, WAKE_TEXT, type ClientToServer, type FeedEvent } from "@/lib/protocol";
 import { notify, preloadChimes } from "@/app/_components/chimes";
 import { loadSound, playSound } from "@/app/_components/sound";
+import { useLoop } from "@/app/_components/useLoop";
+import { startPiano } from "@/app/_components/piano";
 import { MODAL_HOLD_MS, WakeModal } from "../WakeModal";
 import { feedPhotoDescriptions } from "./feedPhotos";
 import styles from "./FakeFeed.module.css";
@@ -19,6 +21,10 @@ const MIN_DWELL_MS = 300;
 const DWELL_SLICE_MS = 1500;
 const MORE_PX = 1200;
 const TAP_SOUND = "/audio/bubbles/bubble-cluster-phone.mp3";
+/** Under the feed's minute: a hum, with the phone's piano (piano.ts, from Phone) over it, as when surfing a feed. */
+const FEED_LOOP = "/audio/phone/feed-pad.mp3";
+const FEED_LOOP_SECONDS = 64;
+const FEED_LOOP_VOLUME = 0.5;
 /** The name the visitor gives before the feed; notices use it. Kept on this phone only. */
 const NAME_KEY = "betta-name";
 const NAME_MAX = 20;
@@ -31,7 +37,7 @@ function readName() {
   }
 }
 
-const BANNERS: Banner[] = noticeSchedule(FEED_MS, 30).map((at, i) => ({
+const BANNERS: Banner[] = noticeSchedule(FEED_MS, 40).map((at, i) => ({
   notice: NOTICES[i % NOTICES.length],
   key: `notice-${i}`,
   at,
@@ -219,6 +225,10 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
     const x = tapX.current ?? window.innerWidth / 2;
     playSound(tapSound.current, { rate: 1 + Math.random() * 0.2, gain: 0.8, pan: (x / window.innerWidth - 0.5) });
   };
+  // The piano comes in with "surf through the app!" and plays on from there (piano.ts).
+  useEffect(() => { if (named || startedAt !== null) startPiano(); }, [named, startedAt]);
+  useLoop(FEED_LOOP, active, { seconds: FEED_LOOP_SECONDS, volume: FEED_LOOP_VOLUME, fadeIn: 3, fadeOut: 2.5 });
+
 
   const selectBanner = (banner: Banner, kind: "tap" | "ignore") => {
     const now = serverTime();
@@ -351,7 +361,8 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
         )}
       </section>
 
-      {intro && !called && <WakeModal kind="dark" />}
+      {/* Black from the first frame: a fade in would let the feed show through while the projection dives. */}
+      {intro && !called && <WakeModal kind="dark" instant />}
       {intro && called && named && <WakeModal kind="surf" />}
       {intro && called && !named && (
         <dialog

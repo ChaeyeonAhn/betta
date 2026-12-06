@@ -17,6 +17,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Hint } from "@/app/_components/Hint";
+import { motionAsked } from "./motion";
 import { WaterBackdrop } from "@/app/_components/PaintedWater";
 import { BettaVisual } from "@/app/screen/scenes/BettaCanvas";
 import { createGridLayout } from "@/app/screen/scenes/gridLayout";
@@ -121,7 +122,7 @@ export function Cell({ state, me, slot, clockOffset, locked, onPush, onLook }: {
   // An icon only when its action is due: turn while looking around (tap first, if the sensor needs it), tap once the glass takes taps.
   const hint = !inside ? null
     : tappable ? "tap"
-    : beat === "look" || beat === "escape" ? (needsTap ? "tap" : "turn")
+    : beat === "look" || beat === "escape" ? (needsTap && !motionAsked() ? "tap" : "turn")
     : null;
 
   // My own glass: it breaks at TAPS_PER_PLAYER, from my taps and anyone helping.
@@ -140,7 +141,7 @@ export function Cell({ state, me, slot, clockOffset, locked, onPush, onLook }: {
         />
       </BettaVisual>
       {beat === "look" && <Subtitle key={wakeAt} text={WAKE_TEXT.look} from={wakeAt}
-        hold={wakeTypedAfter(WAKE_TEXT.look) + LOOK_TEXT_HOLD_MS} place="low" />}
+        hold={wakeTypedAfter(WAKE_TEXT.look) + LOOK_TEXT_HOLD_MS} place="center" />}
       {hint && <Hint kind={hint} size={64} className={styles.hint} />}
       {tappable && (
         <div className={styles.gauge}>

@@ -14,15 +14,17 @@ import styles from "./WakeModal.module.css";
 /** The must-read modals ("surf through the app!", "why not break it?" once typed) stay this long and ignore taps. */
 export const MODAL_HOLD_MS = 5000;
 
-export function WakeModal({ kind, onTap, from = 0 }: {
+export function WakeModal({ kind, onTap, from = 0, instant = false }: {
   kind: "caught" | "dark" | "surf" | "question";
+  /** Shown at once, with no fade in (the black before the phone rings, so nothing under it shows through). */
+  instant?: boolean;
   onTap?: () => void;
   /** question: local epoch ms it was asked, for its typing. */
   from?: number;
 }) {
   const label = kind === "dark" ? undefined : WAKE_TEXT[kind];
   return (
-    <div className={styles.root} data-kind={kind} role="dialog" aria-modal aria-label={label ?? "wait"} onPointerUp={onTap}>
+    <div className={styles.root} data-kind={kind} data-instant={instant} role="dialog" aria-modal aria-label={label ?? "wait"} onPointerUp={onTap}>
       {kind === "caught" && (
         <div className={styles.card}>
           {/* A ring with a tick, as feeds end. */}
