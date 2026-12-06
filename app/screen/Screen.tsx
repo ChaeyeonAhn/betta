@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useBetta } from "@/hooks/useBetta";
 import { creak, release } from "@/app/_components/chimes";
-import { preloadPiano, startPiano, stopPiano } from "@/app/_components/piano";
+import { preloadPiano, setPianoLevel, startPiano, stopPiano } from "@/app/_components/piano";
 import type { AdminCommand, Hello, Look, Reaction, SessionState } from "@/lib/protocol";
 import { ProjectionControls } from "./ProjectionControls";
 import { Landing } from "./Landing";
@@ -18,6 +18,9 @@ import { useWakeAudio } from "./useWakeAudio";
 import styles from "./screen.module.css";
 
 const GRID_FADE_MS = 2200;
+/** The piano's fades (s): in over the pull back and the open tank, out as the phones go into their cells. */
+const PIANO_FADE_IN_S = 4;
+const PIANO_FADE_OUT_S = 6;
 const MAX_REACTIONS = 240;
 /** A phone turning this many degrees between two samples makes its cell creak; one creak at a time in the room. */
 const CREAK_DEG = 12;
@@ -72,15 +75,20 @@ export function Screen({ room, adminKey, socketUrl }: Props) {
   // The tank hum runs under every stage, from the lobby on.
   useAmbience(true);
   useWakeAudio(state, clockOffset);
-  // The piano is the room's, not the phones': it comes in when the first phone is told
-  // "surf through the app!" and plays on through the grid and the open tank, until a reset.
-  const surfing = !!state && state.stage !== "lobby"
-    && (state.stage !== "input" || state.players.some((p) => p.feedStartedAt !== null));
+  // The piano is the room's, not the phones'. Silent through the feed; it comes in as the
+  // camera pulls back over the filling grid (born, from fillAt), fades out as each phone
+  // swims into its own cell (the grid's wake), stays out while the glass is broken, and
+  // comes back once the walls are down and everyone swims together (open). A reset stops it.
+  const pianoRunning = !!state && state.stage !== "lobby" && state.stage !== "input";
+  const pianoHeard = (state?.stage === "born" && state.fillAt !== null) || state?.stage === "open";
   useEffect(() => { preloadPiano(); }, []);
   useEffect(() => {
-    if (surfing) startPiano();
+    if (pianoRunning) startPiano();
     else stopPiano();
-  }, [surfing]);
+  }, [pianoRunning]);
+  useEffect(() => {
+    setPianoLevel(pianoHeard, pianoHeard ? PIANO_FADE_IN_S : PIANO_FADE_OUT_S);
+  }, [pianoHeard]);
 
   // Grid stage: where each phone looks, for its cell to shake; a hard turn creaks.
   const looks = useRef(new Map<string, Look>());

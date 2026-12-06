@@ -1,7 +1,6 @@
 "use client";
 
-// A real piano on the projection, from the moment the first phone is told
-// "surf through the app!" until the room goes back to the lobby: Salamander Grand Piano samples (Alexander Holm, CC-BY 3.0, via
+// A real piano on the projection: Salamander Grand Piano samples (Alexander Holm, CC-BY 3.0, via
 // tonejs.github.io/audio/salamander), C3–A5 in public/audio/piano, played by a
 // Tone.js Sampler that fills the notes in between.
 //
@@ -10,6 +9,8 @@
 // chords that turn slowly (Dmaj9, Bm7, Gmaj7, Asus2), a soft low note held
 // under each; now and then two notes together. Bars are scheduled a little
 // ahead on the audio clock, so the timing holds even when the page is busy.
+// It plays on underneath once started; `setPianoLevel` fades it in and out
+// (Screen.tsx decides when), so it always comes back mid-phrase, never cold.
 
 import type * as ToneModule from "tone";
 import { audioContext } from "./sound";
@@ -30,7 +31,9 @@ const CHORDS: { bass: string; notes: string[] }[] = [
   { bass: "A2", notes: ["E3", "A3", "B3", "E4", "A4", "C#5"] }, // Asus2
 ];
 
-let piano: Promise<{ Tone: typeof ToneModule; sampler: ToneModule.Sampler }> | null = null;
+let piano: Promise<{ Tone: typeof ToneModule; sampler: ToneModule.Sampler; level: ToneModule.Gain }> | null = null;
+/** Where the fade is headed (0 silent, 1 full), so a level set before the samples are in still holds. */
+let wanted = { level: 0, seconds: 0 };
 
 /** What the piano is doing, for the phone's audio check (`?debug=audio`). */
 export const pianoStatus = { stage: "idle" as "idle" | "loading" | "ready" | "failed", bars: 0, error: "" };
@@ -38,7 +41,8 @@ export const pianoStatus = { stage: "idle" as "idle" | "loading" | "ready" | "fa
 function load() {
   if (!piano) pianoStatus.stage = "loading";
   piano ??= loadTone().then(async (Tone) => {
-    const reverb = new Tone.Reverb({ decay: 5, preDelay: 0.02, wet: 0.32 }).toDestination();
+    const level = new Tone.Gain(wanted.level).toDestination();
+    const reverb = new Tone.Reverb({ decay: 5, preDelay: 0.02, wet: 0.32 }).connect(level);
     await reverb.ready;
     const sampler = new Tone.Sampler({
       urls: {
@@ -48,11 +52,11 @@ function load() {
       },
       baseUrl: "/audio/piano/",
       release: 3,
-      volume: -15,
+      volume: -30,
     }).connect(reverb);
     await Tone.loaded();
     pianoStatus.stage = "ready";
-    return { Tone, sampler };
+    return { Tone, sampler, level };
   });
   piano.catch((error) => {
     piano = null;
@@ -95,6 +99,17 @@ export function startPiano() {
   }, CHECK_MS);
 }
 
+/** Fades the piano to full (`on`) or to silence over `seconds`; it keeps playing underneath. */
+export function setPianoLevel(on: boolean, seconds: number) {
+  wanted = { level: on ? 1 : 0, seconds };
+  void piano?.then(({ Tone, level }) => {
+    const now = Tone.now();
+    level.gain.cancelScheduledValues(now);
+    level.gain.setValueAtTime(level.gain.value, now);
+    level.gain.linearRampToValueAtTime(wanted.level, now + Math.max(0.05, wanted.seconds));
+  }).catch(() => {});
+}
+
 /** Stops scheduling; the notes already sounding ring out. */
 export function stopPiano() {
   if (!playing) return;
@@ -126,7 +141,8 @@ function playBar(sampler: ToneModule.Sampler, bar: number, at: number) {
 
 /** The audio check's test: one loud chord now, whatever else is going on. */
 export function testPiano() {
-  void load().then(({ Tone, sampler }) => {
+  void load().then(({ Tone, sampler, level }) => {
+    level.gain.setValueAtTime(1, Tone.now());
     sampler.triggerAttackRelease(["D4", "F#4", "A4"], 1.5, Tone.now(), 1);
   }).catch(() => {});
 }
