@@ -17,6 +17,7 @@ export function feedStats(events: FeedEvent[]) {
     opened: of("tap"),
     replied: of("reply"),
     posted: of("post"),
+    shared: of("share"),
     friendAnswered: of("tap", "friend") + of("reply", "friend") + of("like", "friend"),
     friendIgnored: of("ignore", "friend") + of("close", "friend"),
     strangerKeptOut: of("decline", "stranger") + of("ignore", "stranger"),

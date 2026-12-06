@@ -38,6 +38,14 @@ const BANNERS: Banner[] = noticeSchedule(FEED_MS, 30).map((at, i) => ({
 }));
 const ACTION_LABEL: Record<CardAction, string> = { like: "♡ Like", accept: "Accept", decline: "Decline", reply: "Reply" };
 
+function readComments(storageKey: string): Map<string, string> {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(`${storageKey}:comments`) ?? "[]");
+    if (Array.isArray(saved)) return new Map(saved);
+  } catch {}
+  return new Map();
+}
+
 function readEvents(storageKey: string, roundId: string): FeedEvent[] {
   try {
     const saved = JSON.parse(sessionStorage.getItem(storageKey) ?? "null");
@@ -66,6 +74,9 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
   const cardRef = useRef<Banner | null>(null);
   const [liked, setLiked] = useState(() => new Set(savedEvents.filter((event) => event.kind === "like").map((event) => event.id)));
   const [posted, setPosted] = useState(() => savedEvents.some((event) => event.kind === "post"));
+  const [shared, setShared] = useState(() => new Set(savedEvents.filter((event) => event.kind === "share").map((event) => event.id)));
+  // The comments' words stay on this phone (the server only counts the reply).
+  const [comments, setComments] = useState(() => readComments(storageKey));
   const [over, setOver] = useState(false);
   const [startRequested, setStartRequested] = useState(false);
   const [name, setName] = useState(readName);
@@ -237,6 +248,22 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
     pop();
     setLiked((set) => new Set(set).add(post.key));
   };
+  // Sharing someone's post (➤): counted as `share`, once per post.
+  const share = (post: FeedPost) => {
+    if (!log({ kind: "share", tag: post.tag, intent: true }, `share-${post.key}`)) return;
+    pop();
+    setShared((set) => new Set(set).add(`share-${post.key}`));
+  };
+  // A comment: counted as a reply, once per post.
+  const comment = (post: FeedPost, text: string) => {
+    if (!text || !log({ kind: "reply", tag: post.tag, intent: true }, `comment-${post.key}`)) return;
+    pop();
+    setComments((map) => {
+      const next = new Map(map).set(post.key, text);
+      try { sessionStorage.setItem(`${storageKey}:comments`, JSON.stringify([...next])); } catch {}
+      return next;
+    });
+  };
   const cardContent = active && card ? personalize(card.notice, ownName).card : undefined;
 
   return (
@@ -261,6 +288,11 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
               post={post}
               liked={liked.has(post.key)}
               onLike={() => like(post)}
+              shared={shared.has(`share-${post.key}`)}
+              onShare={() => share(post)}
+              comment={comments.get(post.key)}
+              onComment={(text) => comment(post, text)}
+              name={ownName}
               deadline={active ? deadline : null}
               feedEnd={feedEnd}
               serverTime={serverTime}
@@ -356,16 +388,25 @@ function FeedPhoto({ id, inCard = false }: { id: string; inCard?: boolean }) {
   );
 }
 
-function PostView({ post, liked, onLike, deadline, feedEnd, serverTime, log }: {
+function PostView({ post, liked, onLike, shared, onShare, comment, onComment, name, deadline, feedEnd, serverTime, log }: {
   post: FeedPost;
   liked: boolean;
   onLike: () => void;
+  shared: boolean;
+  onShare: () => void;
+  /** The visitor's own comment on it, once posted. */
+  comment?: string;
+  onComment: (text: string) => void;
+  name: string;
   deadline: number | null;
   feedEnd: EventTarget;
   serverTime: () => number;
   log: Log;
 }) {
   const ref = useRef<HTMLElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const [saved, setSaved] = useState(false);
+  const [draft, setDraft] = useState("");
 
   useEffect(() => {
     const el = ref.current;
@@ -415,12 +456,37 @@ function PostView({ post, liked, onLike, deadline, feedEnd, serverTime, log }: {
     <article ref={ref} className={styles.post}>
       <p className={styles.author}>@{post.author}</p>
       <FeedPhoto id={post.id} />
-      <div className={styles.postFoot}>
-        <button className={styles.like} aria-label="Like" aria-pressed={liked} onClick={onLike}>
-          {liked ? "♥" : "♡"}
+      {/* The row under a post, as on the real thing: like, comment, share; save on the right. */}
+      <div className={styles.actions}>
+        <button className={styles.icon} aria-label="Like" aria-pressed={liked} data-on={liked} onClick={onLike}>
+          <svg viewBox="0 0 24 24"><path d="M12 20.5 C 5 15.6 2.5 12.2 2.5 8.7 A 4.7 4.7 0 0 1 12 6.4 A 4.7 4.7 0 0 1 21.5 8.7 C 21.5 12.2 19 15.6 12 20.5 Z" /></svg>
         </button>
-        <span>{post.text}</span>
+        <button className={styles.icon} aria-label="Comment" onClick={() => input.current?.focus()}>
+          <svg viewBox="0 0 24 24"><path d="M20.6 16.2 A 9.2 9.2 0 1 0 17 19.6 L 21.3 21 Z" /></svg>
+        </button>
+        <button className={styles.icon} aria-label="Share" aria-pressed={shared} data-on={shared} onClick={onShare}>
+          <svg viewBox="0 0 24 24"><path d="M21.5 3 L 2.5 10.2 L 10 13.6 L 13.6 21.2 Z M 21.5 3 L 10 13.6" /></svg>
+        </button>
+        <button className={`${styles.icon} ${styles.save}`} aria-label="Save" aria-pressed={saved} data-on={saved} onClick={() => setSaved((v) => !v)}>
+          <svg viewBox="0 0 24 24"><path d="M5.5 3 H 18.5 V 21 L 12 15.2 L 5.5 21 Z" /></svg>
+        </button>
       </div>
+      <p className={styles.caption}><b>{post.author}</b> {post.text}</p>
+      {comment
+        ? <p className={styles.comment}><b>{name || "you"}</b> {comment}</p>
+        : (
+          <form className={styles.commentForm} onSubmit={(event) => {
+            event.preventDefault();
+            const text = draft.trim();
+            if (!text) return;
+            onComment(text);
+            input.current?.blur();
+          }}>
+            <input ref={input} className={styles.commentInput} value={draft} maxLength={80} placeholder="add a comment…"
+              enterKeyHint="send" autoComplete="off" onChange={(event) => setDraft(event.target.value)} />
+            {draft.trim() && <button type="submit" className={styles.commentPost}>post</button>}
+          </form>
+        )}
     </article>
   );
 }

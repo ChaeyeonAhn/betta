@@ -104,18 +104,85 @@
   max-height: 35dvh;
 }
 
-.postFoot {
+/* Like, comment, share, and save on the right: outline icons, filled when on. */
+.actions {
   display: flex;
-  gap: 10px;
-  align-items: baseline;
+  align-items: center;
+  gap: 14px;
   margin-top: 10px;
+}
+
+.root .icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+}
+
+.icon svg {
+  width: 25px;
+  height: 25px;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.icon[data-on="true"] svg {
+  fill: #fff;
+}
+
+.root .icon[aria-label="Like"][data-on="true"] svg {
+  fill: #ff3040;
+  stroke: #ff3040;
+}
+
+.root .save {
+  margin-left: auto;
+}
+
+.caption,
+.comment {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.caption b,
+.comment b {
+  font-weight: 600;
+}
+
+.commentForm {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+/* 16px, so iOS doesn't zoom in on focus. */
+.commentInput {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: #fff;
+  font: inherit;
+  font-size: 16px;
+  outline: none;
+}
+
+.commentInput::placeholder {
   color: var(--dim);
 }
 
-.root .like {
-  color: #fff;
-  font-size: 20px;
-  line-height: 1;
+.root .commentPost {
+  color: #6cb4ff;
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .footer {

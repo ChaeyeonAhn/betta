@@ -247,7 +247,7 @@ function finishFeed(player: Player) {
 
 const reactionFor: Partial<Record<FeedEvent["kind"], ReactionKind>> = {
   like: "heart", tap: "happy", accept: "happy", decline: "mad",
-  reply: "message", post: "share", close: "serious", ignore: "sad",
+  reply: "message", post: "share", share: "share", close: "serious", ignore: "sad",
 };
 
 function isDone(player: Player) {
@@ -485,7 +485,7 @@ io.on("connection", (socket) => {
     }
     for (const event of (Array.isArray(events) ? events : []).slice(0, 500)) {
       if (!event || !Number.isFinite(event.t) || event.t < 0 || event.t > FEED_MS
-        || event.t > elapsed + 1000 || !["dwell", "tap", "ignore", "like", "accept", "decline", "reply", "close", "post", "scroll"].includes(event.kind)
+        || event.t > elapsed + 1000 || !["dwell", "tap", "ignore", "like", "accept", "decline", "reply", "close", "post", "share", "scroll"].includes(event.kind)
         || !["brag", "mood", "friend", "stranger", "self"].includes(event.tag)
         || (event.ms !== undefined && (!Number.isFinite(event.ms) || event.ms < 0 || event.ms > FEED_MS))
         || (event.hue !== undefined && (!Number.isFinite(event.hue) || event.hue < 0 || event.hue > 1))) continue;
@@ -566,6 +566,9 @@ io.on("connection", (socket) => {
     if (!a || !b || a === b) return;
     a.met += 1;
     b.met += 1;
+    // Each phone hears it too (a bubble).
+    if (a.socketId) io.to(a.socketId).emit("met", { with: b.id });
+    if (b.socketId) io.to(b.socketId).emit("met", { with: a.id });
     scheduleBroadcast();
   });
 

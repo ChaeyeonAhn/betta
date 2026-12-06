@@ -5,7 +5,7 @@
 //   selfie    close, on a glow of its own colour
 //   close-up  just its head, filling the frame
 //   bestie    with its mirror image, nose to nose
-//   the deep  small, far down in dark water, a few bubbles
+//   the deep  small, far down in dark water, a string of bubbles rising from its mouth
 //   pop art   four times over, on four colours round the wheel from its own
 //   sunset    its silhouette against a sunset
 
@@ -27,6 +27,34 @@ function bounds(fish: ImageBitmap): Box {
     }
   }
   return x1 > x0 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : { x: 0, y: 0, w: fish.width, h: fish.height };
+}
+
+/** One air bubble: clear inside, a thin bright rim, a soft glow at its edge, light caught at the top left. */
+function drawBubble(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
+  ctx.save();
+  const body = ctx.createRadialGradient(x - r * 0.25, y - r * 0.3, r * 0.1, x, y, r);
+  body.addColorStop(0, "rgb(200 230 255 / 4%)");
+  body.addColorStop(0.7, "rgb(190 225 255 / 10%)");
+  body.addColorStop(1, "rgb(210 236 255 / 38%)");
+  ctx.fillStyle = body;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "rgb(235 246 255 / 70%)";
+  ctx.lineWidth = Math.max(0.75, r * 0.09);
+  ctx.stroke();
+  // The highlight: an arc near the top left, and a pin of light below it.
+  ctx.strokeStyle = "rgb(255 255 255 / 90%)";
+  ctx.lineWidth = Math.max(0.75, r * 0.16);
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.arc(x, y, r * 0.66, Math.PI * 1.08, Math.PI * 1.42);
+  ctx.stroke();
+  ctx.fillStyle = "rgb(255 255 255 / 75%)";
+  ctx.beginPath();
+  ctx.arc(x + r * 0.38, y + r * 0.42, Math.max(0.5, r * 0.1), 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 }
 
 const hsl = (h: number, s: number, l: number) => `hsl(${Math.round((((h % 1) + 1) % 1) * 360)} ${s}% ${l}%)`;
@@ -84,13 +112,14 @@ export function bettaPosts(fish: ImageBitmap, hue: number, size: number): HTMLCa
     deep.ctx.fillStyle = g;
     deep.ctx.fillRect(0, 0, S, S);
     put(deep.ctx, S * 0.36, S * 0.68, S * 0.26);
-    deep.ctx.strokeStyle = "rgb(255 255 255 / 55%)";
-    deep.ctx.lineWidth = Math.max(1, S / 160);
-    for (const [x, y, r] of [[0.52, 0.56, 0.018], [0.56, 0.45, 0.026], [0.53, 0.32, 0.034], [0.6, 0.18, 0.022]]) {
-      deep.ctx.beginPath();
-      deep.ctx.arc(S * x, S * y, S * r, 0, Math.PI * 2);
-      deep.ctx.stroke();
-    }
+    // A string of bubbles from its mouth, wobbling up and growing as they rise.
+    const trail: [number, number, number][] = [
+      [0.505, 0.63, 0.007], [0.515, 0.6, 0.009], [0.5, 0.555, 0.012], [0.522, 0.5, 0.016],
+      [0.508, 0.43, 0.02], [0.535, 0.35, 0.026], [0.515, 0.26, 0.031], [0.548, 0.16, 0.038],
+      // and a few strays off the line
+      [0.575, 0.47, 0.008], [0.47, 0.39, 0.007], [0.57, 0.24, 0.011],
+    ];
+    for (const [x, y, r] of trail) drawBubble(deep.ctx, S * x, S * y, S * r);
   }
 
   const pop = tile();

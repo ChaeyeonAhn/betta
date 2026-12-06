@@ -35,7 +35,7 @@ export type FeedEvent = {
    * close   closed a card without reacting    post     pressed "+ Post"
    * scroll  a post came into view for the first time (the card counts them)
    */
-  kind: "dwell" | "tap" | "ignore" | "like" | "accept" | "decline" | "reply" | "close" | "post" | "scroll";
+  kind: "dwell" | "tap" | "ignore" | "like" | "accept" | "decline" | "reply" | "close" | "post" | "share" | "scroll";
   tag: FeedTag;
   /** ms since the feed started. */
   t: number;
@@ -58,6 +58,8 @@ export type BettaStats = {
   opened: number;
   replied: number;
   posted: number;
+  /** Someone else's post shared (the feed's ➤). */
+  shared: number;
   friendAnswered: number;
   friendIgnored: number;
   strangerKeptOut: number;
@@ -238,6 +240,8 @@ export type ServerToClient = {
   reaction: (reaction: Reaction) => void;
   steer: (steer: Steer & { playerId: string }) => void;
   look: (look: Look & { playerId: string }) => void;
+  /** Open stage, to both phones: my betta just met another (the projection saw it). */
+  met: (meeting: { with: string }) => void;
   rejected: (reason: { reason: string }) => void;
 };
 

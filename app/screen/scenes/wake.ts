@@ -78,7 +78,7 @@ export function growIcons(stats: BettaStats | null): ReactionKind[] {
     ["heart", stats.likes],
     ["happy", stats.opened],
     ["message", stats.replied],
-    ["share", stats.posted],
+    ["share", stats.posted + (stats.shared ?? 0)],
     ["mad", stats.strangerKeptOut],
     ["sad", stats.dismissed],
     ["serious", Math.ceil(stats.scrolled / 8)],
