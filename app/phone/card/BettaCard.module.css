@@ -136,7 +136,29 @@
   z-index: -2;
 }
 
-/* The "?" on the social page: what the axes mean. */
+/* SCORES | COUNTS on the social page, over the card's own small label: which reading of the hexagon. */
+.views {
+  position: absolute;
+  display: flex;
+  border: 1px solid #fff;
+  background: #000;
+}
+
+.views button {
+  padding: 6px 9px;
+  border: 0;
+  border-radius: 0;
+  background: #000;
+  color: rgb(255 255 255 / 55%);
+  font: 400 11px / 1 ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+}
+
+.views button[aria-pressed="true"] {
+  background: #fff;
+  color: #000;
+}
+
+/* The "?" on the social page: what the corners mean. */
 .help {
   position: absolute;
   width: 30px;
