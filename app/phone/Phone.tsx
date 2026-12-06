@@ -16,7 +16,6 @@ import { Helper } from "./Helper";
 import { MODAL_HOLD_MS, WakeModal } from "./WakeModal";
 import { StartGate } from "./StartGate";
 import { AudioCheck } from "./AudioCheck";
-import { preloadPiano, startPiano } from "@/app/_components/piano";
 import { Subtitle } from "@/app/screen/scenes/Subtitle";
 import styles from "./phone.module.css";
 
@@ -34,7 +33,6 @@ function PhoneView({ room, socketUrl }: { room: string; socketUrl: string | null
   const start = useCallback(() => {
     setStarted(true);
     preloadChimes();
-    preloadPiano();
   }, []);
 
   // The id lives in localStorage, so it can only be read after mount.
@@ -71,9 +69,6 @@ function PhoneView({ room, socketUrl }: { room: string; socketUrl: string | null
     return () => { connection.off("met", onMet); };
   }, [hello, socket, socketUrl]);
   const cardDue = useAfter(me?.openUntil ?? null);
-  // The piano comes in with "surf through the app!" (FakeFeed) and plays on; a phone reloaded after that picks it up here.
-  const surfed = me?.feedStartedAt != null || me?.done === true;
-  useEffect(() => { if (started && surfed) startPiano(); }, [started, surfed]);
   // The wake's question comes once the projection has typed its last line. A tap
   // doesn't close it: it must be read, so it goes by itself MODAL_HOLD_MS after it is typed.
   const goAt = state?.stage === "grid" && state.wake?.beat === "go" ? state.wake.at - clockOffset : null;

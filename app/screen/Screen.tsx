@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useBetta } from "@/hooks/useBetta";
 import { creak, release } from "@/app/_components/chimes";
+import { preloadPiano, startPiano, stopPiano } from "@/app/_components/piano";
 import type { AdminCommand, Hello, Look, Reaction, SessionState } from "@/lib/protocol";
 import { ProjectionControls } from "./ProjectionControls";
 import { Landing } from "./Landing";
@@ -71,6 +72,15 @@ export function Screen({ room, adminKey, socketUrl }: Props) {
   // The tank hum runs under every stage, from the lobby on.
   useAmbience(true);
   useWakeAudio(state, clockOffset);
+  // The piano is the room's, not the phones': it comes in when the first phone is told
+  // "surf through the app!" and plays on through the grid and the open tank, until a reset.
+  const surfing = !!state && state.stage !== "lobby"
+    && (state.stage !== "input" || state.players.some((p) => p.feedStartedAt !== null));
+  useEffect(() => { preloadPiano(); }, []);
+  useEffect(() => {
+    if (surfing) startPiano();
+    else stopPiano();
+  }, [surfing]);
 
   // Grid stage: where each phone looks, for its cell to shake; a hard turn creaks.
   const looks = useRef(new Map<string, Look>());

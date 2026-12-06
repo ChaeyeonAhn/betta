@@ -1,12 +1,12 @@
 "use client";
 
-// A real piano on the phone, from "surf through the app!" to the card, that
-// never stops: Salamander Grand Piano samples (Alexander Holm, CC-BY 3.0, via
+// A real piano on the projection, from the moment the first phone is told
+// "surf through the app!" until the room goes back to the lobby: Salamander Grand Piano samples (Alexander Holm, CC-BY 3.0, via
 // tonejs.github.io/audio/salamander), C3–A5 in public/audio/piano, played by a
 // Tone.js Sampler that fills the notes in between.
 //
 // Slow single notes, one at a time ("dung… ding…"), that never leave a gap:
-// a note about every two seconds, each ringing on into the next, over four
+// a note about every three seconds, each ringing on into the next, over four
 // chords that turn slowly (Dmaj9, Bm7, Gmaj7, Asus2), a soft low note held
 // under each; now and then two notes together. Bars are scheduled a little
 // ahead on the audio clock, so the timing holds even when the page is busy.
@@ -16,7 +16,7 @@ import { audioContext } from "./sound";
 import { loadTone } from "./tone";
 
 /** One note (s), four to a chord. */
-const STEP = 1.9;
+const STEP = 3;
 const BAR = STEP * 4;
 /** Schedule each bar this far ahead of the clock (s), checking this often (ms). */
 const AHEAD = 1.5;
@@ -67,16 +67,15 @@ export function preloadPiano() {
   void load().catch(() => {});
 }
 
-let playing = false;
+let playing: ReturnType<typeof setInterval> | null = null;
 
-/** Starts the piano, once; it then plays for as long as the page is open. */
+/** Starts the piano (once; again only after stopPiano); it plays on until stopPiano. */
 export function startPiano() {
   if (playing) return;
-  playing = true;
   let bar = 0;
   /** Audio-clock time the next bar starts; null until the samples are in. */
   let nextAt: number | null = null;
-  setInterval(() => {
+  playing = setInterval(() => {
     const ctx = audioContext();
     // iOS can leave the context "interrupted" (a call, the lock screen): wake it and pick up from now.
     if (ctx.state !== "running") {
@@ -94,6 +93,13 @@ export function startPiano() {
       }
     }).catch((error) => console.warn("[betta] piano failed", error));
   }, CHECK_MS);
+}
+
+/** Stops scheduling; the notes already sounding ring out. */
+export function stopPiano() {
+  if (!playing) return;
+  clearInterval(playing);
+  playing = null;
 }
 
 let lastNote = -1;

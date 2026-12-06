@@ -6,7 +6,6 @@ import { FEED_MS, WAKE_TEXT, type ClientToServer, type FeedEvent } from "@/lib/p
 import { notify, preloadChimes } from "@/app/_components/chimes";
 import { loadSound, playSound } from "@/app/_components/sound";
 import { useLoop } from "@/app/_components/useLoop";
-import { startPiano } from "@/app/_components/piano";
 import { MODAL_HOLD_MS, WakeModal } from "../WakeModal";
 import styles from "./FakeFeed.module.css";
 import insta from "./feed/Insta.module.css";
@@ -20,7 +19,7 @@ type Send = ClientToServer["feed"];
 
 const MORE_PX = 1200;
 const TAP_SOUND = "/audio/bubbles/bubble-cluster-phone.mp3";
-/** Under the feed's minute: a hum, with the phone's piano (piano.ts, from Phone) over it, as when surfing a feed. */
+/** Under the feed's minute: a hum, as when surfing a feed (the piano is the projection's, piano.ts). */
 const FEED_LOOP = "/audio/phone/feed-pad.mp3";
 const FEED_LOOP_SECONDS = 64;
 const FEED_LOOP_VOLUME = 0.5;
@@ -224,8 +223,6 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
     const x = tapX.current ?? window.innerWidth / 2;
     playSound(tapSound.current, { rate: 1 + Math.random() * 0.2, gain: 0.8, pan: (x / window.innerWidth - 0.5) });
   };
-  // The piano comes in with "surf through the app!" and plays on from there (piano.ts).
-  useEffect(() => { if (named || startedAt !== null) startPiano(); }, [named, startedAt]);
   useLoop(FEED_LOOP, active, { seconds: FEED_LOOP_SECONDS, volume: FEED_LOOP_VOLUME, fadeIn: 3, fadeOut: 2.5 });
 
 
