@@ -54,9 +54,9 @@ export const DirectIcon = (p: Props) => (
   </Svg>
 );
 /**
- * Bettagram's own mark, for its push notifications: deep water, the work's
- * grid of cells, the middle one glowing neon (as a revealed betta's does), and
- * a betta in it, its tail already out through a break in the glass.
+ * Bettagram's own mark, for its push notifications: deep water, one cell of
+ * the work's grid as a neon wireframe cube (its hidden edges faint), and a
+ * betta in it, its tail already out through a break in the front left edge.
  */
 export function BettagramMark({ size = 38 }: { size?: number }) {
   const id = useId();
@@ -68,22 +68,23 @@ export function BettagramMark({ size = 38 }: { size?: number }) {
           <stop offset="1" stopColor="#040a18" />
         </linearGradient>
         <radialGradient id={`${id}g`} cx="0.5" cy="0.5" r="0.5">
-          <stop offset="0" stopColor="#3dffb0" stopOpacity="0.5" />
+          <stop offset="0" stopColor="#3dffb0" stopOpacity="0.42" />
           <stop offset="1" stopColor="#3dffb0" stopOpacity="0" />
         </radialGradient>
       </defs>
       <rect width="24" height="24" rx="5.4" fill={`url(#${id}w)`} />
-      <circle cx="12" cy="12" r="6.4" fill={`url(#${id}g)`} />
-      <path d="M4.5 4.5 H19.5 V19.5 H4.5 Z M9.5 4.5 V19.5 M14.5 4.5 V19.5 M4.5 9.5 H19.5 M4.5 14.5 H19.5"
-        fill="none" stroke="#fff" strokeOpacity="0.45" strokeWidth="0.5" />
-      <path d="M9.5 10.6 V9.5 H14.5 V14.5 H9.5 V13.4" fill="none" stroke="#3dffb0" strokeWidth="0.8" strokeLinecap="round" />
-      <g fill="#fff">
+      <circle cx="12" cy="12.2" r="8" fill={`url(#${id}g)`} />
+      <path d="M8 4.5 V16 H19.5 M8 16 L4.5 19.5" fill="none" stroke="#3dffb0" strokeOpacity="0.35" strokeWidth="0.5" />
+      <path d="M4.5 8.7 V7 H17 V19.5 H4.5 V15.3 M4.5 7 L8 4.5 H19.5 V16 L17 19.5 M17 7 L19.5 4.5"
+        fill="none" stroke="#3dffb0" strokeWidth="0.75" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M4.5 8.7 L3.7 9.1 M4.5 15.3 L3.8 14.8" fill="none" stroke="#3dffb0" strokeWidth="0.5" strokeLinecap="round" />
+      <g fill="#fff" transform="matrix(1.5 0 0 1.5 -7.9 -5.8)">
         <path fillOpacity="0.82" d="M11.4 11.85 C 10.6 10.8 9.3 9.95 7.6 9.85 C 7.95 10.6 7.85 11.35 7.4 12 C 7.85 12.65 7.95 13.4 7.6 14.15 C 9.3 14.05 10.6 13.2 11.4 12.15 Z" />
         <path fillOpacity="0.82" d="M13.4 11.15 C 12.7 10.3 11.6 9.95 10.4 10.15 C 11.2 10.5 11.75 10.95 12.1 11.3 Z" />
         <path fillOpacity="0.82" d="M13.1 12.85 C 12.3 13.75 11.2 14.1 10.2 13.9 C 10.95 13.45 11.55 13.05 11.9 12.75 Z" />
         <path d="M14.8 12 C 14.6 11.3 13.8 11 12.9 11.05 C 12.1 11.1 11.6 11.5 11.2 11.8 L 11.2 12.2 C 11.6 12.5 12.1 12.9 12.9 12.95 C 13.8 13 14.6 12.7 14.8 12 Z" />
+        <circle cx="14.05" cy="11.88" r="0.2" fill="#0b1d33" />
       </g>
-      <circle cx="14.05" cy="11.88" r="0.2" fill="#0b1d33" />
     </svg>
   );
 }
