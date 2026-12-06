@@ -23,7 +23,7 @@ const GO_LINE_HOLD_MS = 8000;
  * the open tank, the last lattice fades over the freed fish.
  * `clockOffset`: server time minus this device's, for the fill clock.
  */
-export function Grid({ state, leaving = false, reactions, clockOffset = 0, handoff, looks, ortho = false }: {
+export function Grid({ state, leaving = false, reactions, clockOffset = 0, handoff, looks }: {
   state: SessionState;
   leaving?: boolean;
   reactions?: GridReactionEvent[];
@@ -31,8 +31,6 @@ export function Grid({ state, leaving = false, reactions, clockOffset = 0, hando
   handoff?: GridHandoff;
   /** Grid stage: where each visitor's phone looks (Screen.tsx fills it from `look`). */
   looks?: ReadonlyMap<string, Look>;
-  /** Through an orthographic camera (`O` on /screen). */
-  ortho?: boolean;
 }) {
   const walls = state.stage === "grid";
   // The wake: its beat on this screen's clock, how hard the view trembles, the neon, the one line.
@@ -100,7 +98,7 @@ export function Grid({ state, leaving = false, reactions, clockOffset = 0, hando
         <GridTank players={bettas} layout={layout} reactions={reactions} leaving={leaving}
           fillStart={fillStart} full={walls || leaving} handoff={handoff}
           looks={walls && !leaving ? looks : undefined} shake={walls && !leaving ? shake : undefined} escapeFrom={escapeFrom}
-          buildStart={buildStart} ortho={ortho} />
+          buildStart={buildStart} />
       </BettaVisual>
 
       {hint && (

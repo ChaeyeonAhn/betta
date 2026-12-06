@@ -12,17 +12,9 @@ export const GRID_FISH = 0.43;
 /** Where each betta last showed on the projection (stage px) and how long it looked, so the open tank picks it up there. */
 export type GridHandoff = Map<string, { x: number; y: number; size: number }>;
 
-/**
- * How much smaller something `behind` px behind the front faces looks from the
- * projection's resting camera; 1 for the orthographic view (`O` on /screen).
- */
-export function gridScale(behind: number, ortho = false) {
-  return ortho ? 1 : GRID_CAMERA_DISTANCE / (GRID_CAMERA_DISTANCE + behind);
-}
-
 /** A fish starts halfway through the cube, behind its tagged front face. */
-export function projectedFishCenter(slot: { x: number; y: number }, side: number, ortho = false) {
-  const scale = gridScale(side / 2, ortho);
+export function projectedFishCenter(slot: { x: number; y: number }, side: number) {
+  const scale = GRID_CAMERA_DISTANCE / (GRID_CAMERA_DISTANCE + side / 2);
   return {
     x: STAGE_W / 2 + (slot.x - STAGE_W / 2) * scale,
     y: STAGE_H / 2 + (slot.y - STAGE_H / 2) * scale,

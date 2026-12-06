@@ -35,7 +35,6 @@ import {
   type Material,
   MathUtils,
   type Mesh,
-  OrthographicCamera,
   PerspectiveCamera,
   ShaderMaterial,
 } from "three";
@@ -46,7 +45,7 @@ import { crackLines } from "./cracks";
 import { GridFillerFish } from "./GridFillerFish";
 import { GridReaction, type GridReactionEvent } from "./GridReaction";
 import { GrowOrbit } from "./GrowOrbit";
-import { GRID_CAMERA_DISTANCE, GRID_FISH, gridScale, helperSpot, STAGE_H, STAGE_W, type createGridLayout, type GridHandoff } from "./gridLayout";
+import { GRID_CAMERA_DISTANCE, GRID_FISH, helperSpot, STAGE_H, STAGE_W, type createGridLayout, type GridHandoff } from "./gridLayout";
 import { swimmingPitch } from "./swimmingPitch";
 import { ENTER_MS, ESCAPE_BREAK_MS, ESCAPE_CRACKS_MS, ESCAPE_SLOWER } from "./wake";
 
@@ -236,7 +235,7 @@ function buildGrid(layout: Layout, occupied: ReadonlySet<number>, wide: boolean,
  * `leaving`: only the cubes and the fading bettas, on a clear background, so
  * the open tank shows through while the grid fades away.
  */
-export function GridTank({ players, layout, fillStart = null, full = false, pov, outside, leaving = false, reactions = [], handoff, looks, shake, escapeFrom = null, buildStart = null, ortho = false }: {
+export function GridTank({ players, layout, fillStart = null, full = false, pov, outside, leaving = false, reactions = [], handoff, looks, shake, escapeFrom = null, buildStart = null }: {
   players: GridPlayer[];
   layout: Layout;
   fillStart?: number | null;
@@ -255,8 +254,6 @@ export function GridTank({ players, layout, fillStart = null, full = false, pov,
   escapeFrom?: number | null;
   /** Projection, after the dive: local epoch ms the cages start to appear one by one (null = all there). */
   buildStart?: number | null;
-  /** The projection's view through an orthographic camera (phones keep theirs). */
-  ortho?: boolean;
 }) {
   const wide = !pov;
   const occupiedKey = players.map((p) => p.slot).sort((a, b) => a - b).join(",");
@@ -308,10 +305,9 @@ export function GridTank({ players, layout, fillStart = null, full = false, pov,
     : outside ? (DEPTH_ROWS * Z_PITCH + 3) * side
     : GRID_CAMERA_DISTANCE + (DEPTH_ROWS * Z_PITCH + 1) * side;
   const fogNear = pov ? side * 0.6 : outside ? side * 1.6 : GRID_CAMERA_DISTANCE + side * 0.7;
-  const projectionOrtho = ortho && !pov && !outside;
 
   return (
-    <BettaCanvas background={null} distance={GRID_CAMERA_DISTANCE} orthographic={projectionOrtho} scenery={(
+    <BettaCanvas background={null} distance={GRID_CAMERA_DISTANCE} scenery={(
       <>
         {!leaving && <PaintedWater variant={pov || outside ? "deep" : "seabed"} followCamera={!!pov} />}
         {pov && <PovCamera center={cubeCenter(stagePoint(slots[pov.slot].x, slots[pov.slot].y), side)} side={side}
@@ -339,7 +335,7 @@ export function GridTank({ players, layout, fillStart = null, full = false, pov,
         <Escape from={escapeFrom} slot={escapeSlot} target={escapeTarget} layout={layout} leaving={leaving} />
       )}
       {players.map((player) => player.broken && player.genome && player.id !== me && (
-        <FreeBetta key={player.id} player={player} genome={player.genome} layout={layout} leaving={leaving} handoff={handoff} ortho={projectionOrtho} />
+        <FreeBetta key={player.id} player={player} genome={player.genome} layout={layout} leaving={leaving} handoff={handoff} />
       ))}
     </BettaCanvas>
   );
@@ -491,7 +487,7 @@ function useReachedAt(at: number | null) {
  * A betta whose cell broke: it swims out through the open front to the glass
  * of the cell its visitor helps, waits there, and moves on when that one breaks.
  */
-function FreeBetta({ player, genome, layout, leaving, handoff, gray = false, slower = 1, linger = false, ortho = false, front = false }: {
+function FreeBetta({ player, genome, layout, leaving, handoff, gray = false, slower = 1, linger = false, front = false }: {
   player: GridPlayer;
   genome: Genome;
   layout: Layout;
@@ -503,8 +499,6 @@ function FreeBetta({ player, genome, layout, leaving, handoff, gray = false, slo
   slower?: number;
   /** Lingers on the way, wandering in slow loops that narrow onto the glass (the wake's placeholder). */
   linger?: boolean;
-  /** The projection is orthographic: what it shows is the fish's own x, y and size. */
-  ortho?: boolean;
   /** Settle square in front of the glass's middle (the wake's placeholder), not off to one side like a helper. */
   front?: boolean;
 }) {
@@ -553,7 +547,7 @@ function FreeBetta({ player, genome, layout, leaving, handoff, gray = false, slo
     // Climbing or diving to another row, it leans into it without standing on its tail.
     object.rotation.z = MathUtils.clamp(swimmingPitch(m.v[0], -m.v[1]), -0.55, 0.55);
     // Seen from the projection's resting camera.
-    const scale = gridScale(-object.position.z, ortho);
+    const scale = GRID_CAMERA_DISTANCE / (GRID_CAMERA_DISTANCE - object.position.z);
     handoff?.set(player.id, {
       x: STAGE_W / 2 + object.position.x * scale,
       y: STAGE_H / 2 - object.position.y * scale,
@@ -650,18 +644,8 @@ function ProjectionCamera({ elapsed, pullBack, side, shake }: {
       camera.position.y = amount * (Math.sin(t * 0.53 + 1) * 1.6 + Math.sin(t * 17.9) * 0.5);
     }
     const target = GRID_CAMERA_DISTANCE * (pullBack ? zoomAt(elapsed()) : 1);
-    if (camera instanceof OrthographicCamera) {
-      // No distance to pull back through: zoom out by the same factor instead.
-      const zoom = GRID_CAMERA_DISTANCE / target;
-      const next = pullBack ? zoom : camera.zoom + (zoom - camera.zoom) * Math.min(1, delta * 1.4);
-      if (Math.abs(next - camera.zoom) > 1e-5) {
-        camera.zoom = next;
-        camera.updateProjectionMatrix();
-      }
-    } else {
-      const z = camera.position.z;
-      camera.position.z = pullBack ? target : z + (target - z) * Math.min(1, delta * 1.4);
-    }
+    const z = camera.position.z;
+    camera.position.z = pullBack ? target : z + (target - z) * Math.min(1, delta * 1.4);
     if (scene.fog instanceof Fog) {
       scene.fog.near = camera.position.z + side * 0.7;
       scene.fog.far = camera.position.z + (DEPTH_ROWS * Z_PITCH + 1) * side;
