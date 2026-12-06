@@ -11,8 +11,8 @@
 //   bloom    the phone's betta becoming its adult: a low swell and a slow rising bell
 //   cardIn   the betta card arriving: two soft bell notes
 //   joined   a new visitor's icon landing in the lobby pool: one bell, like the subtitle's
-//   release  the grid going and the open tank coming: the last glass falling,
-//            water rushing open, a low swell and a bright chord over it
+//   release  the grid going and the open tank coming: one low, soft chord that
+//            breathes in and fades (no glass, no rush of water, nothing bright)
 //
 // Tone is loaded on first use, so it stays out of the server render and the first paint.
 
@@ -32,9 +32,8 @@ type Kit = {
   ping: ToneModule.PolySynth;
   /** Slow-breathing pads for swells and chords. */
   swell: ToneModule.PolySynth;
-  /** Noise through a low-pass that opens: water rushing. */
-  wash: ToneModule.NoiseSynth;
-  washFilter: ToneModule.Filter;
+  /** A quiet sine pad through the muffle, for release. */
+  hush: ToneModule.PolySynth;
 };
 
 let kit: Promise<Kit> | null = null;
@@ -110,13 +109,12 @@ function load() {
       volume: -20,
     }).connect(reverb);
     swell.maxPolyphony = 16;
-    const washFilter = new Tone.Filter({ type: "lowpass", frequency: 300, Q: 0.8, rolloff: -24 }).connect(reverb);
-    const wash = new Tone.NoiseSynth({
-      noise: { type: "pink" },
-      envelope: { attack: 0.6, decay: 2.4, sustain: 0 },
-      volume: -16,
-    }).connect(washFilter);
-    return { Tone, bell, tick, snap, ring, burst, thump, strain, ping, swell, wash, washFilter };
+    const hush = new Tone.PolySynth(Tone.Synth, {
+      oscillator: { type: "sine" },
+      envelope: { attack: 0.9, decay: 0.5, sustain: 0.5, release: 1.4 },
+      volume: -24,
+    }).connect(muffle);
+    return { Tone, bell, tick, snap, ring, burst, thump, strain, ping, swell, hush };
   });
   kit.catch(() => { kit = null; });
   return kit;
@@ -212,26 +210,13 @@ export function cardIn() {
 }
 
 /**
- * The walls coming down for good (grid → open): the last glass falls, water
- * rushes open, and a low swell carries a bright chord, as the grid's
- * pressure drone lets go.
+ * The walls coming down for good (grid → open), as the grid's pressure drone
+ * lets go: one low, soft chord that breathes in and fades in about three
+ * seconds. Kept calm on purpose: the tank opening is a relief, not a fanfare.
  */
 export function release() {
-  play(({ snap, tick, ring, wash, washFilter, swell, thump }, now) => {
-    snap.triggerAttackRelease(0.06, now, 0.8);
-    thump.triggerAttackRelease(55, 0.6, now, 0.6);
-    for (let i = 0; i < 14; i++) {
-      const at = now + 0.05 + 0.7 * Math.pow(i / 14, 1.6) + Math.random() * 0.04;
-      if (i < 5) tick.triggerAttackRelease(800 + Math.random() * 1200, 0.04, at, 0.8 - i * 0.12);
-      ring.triggerAttackRelease(2400 + Math.random() * 3600, 0.15, at, 0.4 - (i / 14) * 0.3);
-    }
-    washFilter.frequency.cancelScheduledValues(now);
-    washFilter.frequency.setValueAtTime(300, now);
-    washFilter.frequency.exponentialRampToValueAtTime(3800, now + 1.6);
-    washFilter.frequency.exponentialRampToValueAtTime(900, now + 3.4);
-    wash.triggerAttackRelease(3, now + 0.1, 0.9);
-    swell.triggerAttackRelease(["D2", "A2", "D3"], 3.2, now + 0.2, 0.7);
-    swell.triggerAttackRelease(["D5", "F#5", "A5", "E6"], 2.6, now + 1.1, 0.35);
+  play(({ hush }, now) => {
+    hush.triggerAttackRelease(["D3", "A3", "F#4"], 0.9, now, 0.6);
   });
 }
 
