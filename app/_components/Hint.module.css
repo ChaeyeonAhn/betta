@@ -85,7 +85,30 @@
   66%, 100% { transform: rotate(360deg) translateX(0); }
 }
 
+/* tilt: right edge down (the marble rolls right), level, top edge down (it rolls up), level. */
+.tip {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: tip 3s ease-in-out infinite;
+}
+.roll { animation: roll 3s ease-in-out infinite; }
+
+@keyframes tip {
+  0%, 16% { transform: perspective(70px) rotateX(0deg) rotateY(0deg); }
+  28%, 34% { transform: perspective(70px) rotateX(0deg) rotateY(26deg); }
+  44% { transform: perspective(70px) rotateX(0deg) rotateY(0deg); }
+  54%, 60% { transform: perspective(70px) rotateX(24deg) rotateY(0deg); }
+  70%, 100% { transform: perspective(70px) rotateX(0deg) rotateY(0deg); }
+}
+@keyframes roll {
+  0%, 18% { transform: translate(0, 0); }
+  32%, 36% { transform: translate(7px, 0); }
+  46% { transform: translate(0, 0); }
+  58%, 62% { transform: translate(0, -7px); }
+  72%, 100% { transform: translate(0, 0); }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .hint, .rock, .nudge, .press, .ring, .orbit, .slide, .chevron { animation: none; }
+  .hint, .rock, .nudge, .press, .ring, .orbit, .slide, .chevron, .tip, .roll { animation: none; }
   .ring { opacity: 0; }
 }

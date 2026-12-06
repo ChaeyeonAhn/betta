@@ -1,12 +1,14 @@
 "use client";
 
-// Open stage on the phone: tilt to steer. However the phone is held when the
-// console opens is level; tipping it moves the fish that way (right edge down:
-// right; top edge away: down; toward you: up). A dot in the ring shows the
-// tilt like a spirit level, and the arrow on the side it leans to lights up.
-// A tap takes the current pose as level again. Without a sensor (desktop,
-// plain http) dragging the ring steers instead. Sends {x, y} in -1…1 about
-// 20 times a second; the screen adds it as the strongest of the fish's forces.
+// Open stage on the phone: lay it flat and tilt to steer. Level is always the
+// phone lying flat, screen to the ceiling (useTilt `flat`), however it was held
+// when the console opened; it steers like a marble on the screen (right edge
+// down: right; top edge down: up). A dot in the ring shows the tilt like a
+// spirit level, and the arrow on the side it leans to lights up. Held upright,
+// it stops steering (the betta swims on by itself) and a large tilt icon asks
+// for the phone to be laid flat. Without a sensor (desktop, plain http)
+// dragging the ring steers instead. Sends {x, y} in -1…1 about 20 times a
+// second; the screen adds it as the strongest of the fish's forces.
 
 import { useEffect, useRef, useState } from "react";
 import { Hint } from "@/app/_components/Hint";
@@ -17,7 +19,9 @@ import styles from "./controls.module.css";
 const RADIUS = 110;
 const SEND_MS = 50;
 /** Tilt this small (of the full range) still counts as level. */
-const DEAD = 0.12;
+const DEAD = 0.08;
+/** The tilt icon shows this long once the sensor speaks, then only while the phone is upright. */
+const HINT_MS = 6000;
 const TAP_SLOP = 8;
 
 const ease = (v: number) => {
@@ -26,12 +30,17 @@ const ease = (v: number) => {
 };
 
 export function TiltConsole({ onSteer }: { onSteer: (steer: Steer) => void }) {
-  const { tilt, active, needsTap, recalibrate } = useTilt();
+  const { tilt, active, needsTap, upright } = useTilt({ flat: true });
   const pad = useRef<HTMLDivElement>(null);
   const dot = useRef<HTMLDivElement>(null);
   const arrows = useRef<(HTMLDivElement | null)[]>([]);
   const drag = useRef<{ x: number; y: number; moved: boolean; steer: Steer } | null>(null);
-  const [, redraw] = useState(0);
+  const [hinting, setHinting] = useState(true);
+  useEffect(() => {
+    if (!active) return;
+    const timer = setTimeout(() => setHinting(false), HINT_MS);
+    return () => clearTimeout(timer);
+  }, [active]);
 
   // What the console says now: the finger while dragging, else the tilt.
   const current = (): Steer => {
@@ -91,18 +100,10 @@ export function TiltConsole({ onSteer }: { onSteer: (steer: Steer) => void }) {
         d.moved = true;
         d.steer = toSteer(e.clientX, e.clientY);
       }}
-      onPointerUp={() => {
-        // A tap, not a drag: wherever the phone is now becomes level.
-        if (drag.current && !drag.current.moved) {
-          recalibrate();
-          navigator.vibrate?.(8);
-          redraw((n) => n + 1);
-        }
-        drag.current = null;
-      }}
+      onPointerUp={() => { drag.current = null; }}
       onPointerCancel={() => { drag.current = null; }}
     >
-      <div ref={pad} className={styles.level} style={{ width: RADIUS * 2 + 40, height: RADIUS * 2 + 40 }}>
+      <div ref={pad} className={styles.level} data-upright={upright} style={{ width: RADIUS * 2 + 40, height: RADIUS * 2 + 40 }}>
         <div className={styles.ring} />
         <div className={styles.center} />
         {(["up", "right", "down", "left"] as const).map((side, i) => (
@@ -110,7 +111,9 @@ export function TiltConsole({ onSteer }: { onSteer: (steer: Steer) => void }) {
         ))}
         <div ref={dot} className={styles.dot} />
       </div>
-      {(needsTap || !active) && <Hint kind={needsTap ? "tap" : "steer"} size={56} className={styles.consoleHint} />}
+      {upright
+        ? <Hint kind="tilt" size={150} className={styles.consoleUpright} />
+        : (needsTap || !active || hinting) && <Hint kind={needsTap ? "tap" : active ? "tilt" : "steer"} size={56} className={styles.consoleHint} />}
     </main>
   );
 }

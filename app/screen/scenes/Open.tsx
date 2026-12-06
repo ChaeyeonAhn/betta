@@ -6,12 +6,16 @@
 //   wander       a slow drift so idle fish keep moving
 //   boundary     personal space radius; others inside it get pushed away
 //   sociability  pull towards (and matching speed with) fish with a similar genome
-//   walls        soft push back from the stage edges
+//   walls        up to MARGIN px from the frame's edges as projected (deeper fish
+//                may go further out in the tank); a soft push near them while
+//                wandering, a thin one while steered, so a visitor reaches the edge
 // No fighting: relations show only as drifting together or keeping distance.
 // Meetings (encounters.ts): any two that meet (drift close or collide) leave
 // a vivid patch of colour on each other at once; the longer two swim
 // together, the more and larger the patches.
-// Two that collide are also knocked apart.
+// Two that collide are also knocked apart. Each meeting also sends up their
+// SNS icons in bubbles (meetBubbles.ts): one growing bubble shared by two alike
+// bettas swimming together, a small one each for two unlike ones.
 // Positions live in refs shared by the WebGL tank and the screen-space tags.
 
 import { Hint } from "@/app/_components/Hint";
@@ -21,11 +25,13 @@ import { type Group, MathUtils } from "three";
 import { BettaShape } from "@/app/_components/BettaShape";
 import type { BettaSocket } from "@/hooks/useBetta";
 import { genomeDistance } from "@/lib/genome";
-import type { Genome, PlayerView, Steer } from "@/lib/protocol";
+import type { Genome, PlayerView, ReactionKind, Steer } from "@/lib/protocol";
 import { BettaCanvas, BettaVisual, stagePoint } from "./BettaCanvas";
 import { BettaModel, type BettaMark } from "./BettaModel";
 import { MAX_MARKS } from "./bettaMaterial";
 import { createEncounters } from "./encounters";
+import { createMeetBubbles } from "./meetBubbles";
+import { growIcons } from "./wake";
 import {
   createGridLayout, GRID_CAMERA_DISTANCE, GRID_FISH, projectedFishCenter, STAGE_H, STAGE_W, type GridHandoff,
 } from "./gridLayout";
@@ -42,7 +48,13 @@ const MODEL = FISH * 0.58;
 /** Without WebGL nothing reports ready; start the swimming anyway. */
 const READY_FALLBACK_MS = 2500;
 const MAX_SPEED = 280;
+/** How close (projected px) the fish's body comes to the frame's edge. */
+const MARGIN = 16;
+/** The soft wall's reach (projected px) inside that limit: wandering, and steered. */
 const EDGE = 80;
+const STEERED_EDGE = 14;
+/** The tilt icon shows this long after the tank opens (or a new betta joins it). */
+const HINT_MS = 8000;
 const SIMILAR = 0.7; // genomeDistance below this = "like me"
 /** A collision throws both fish apart this fast (px/s); it dies away at KNOCK_DECAY per second. */
 const KNOCK = 420;
@@ -82,11 +94,21 @@ export function Open({ players, gridSize, socket, handoff, onReady }: {
 }) {
   const bettas = players.filter((p) => p.genome);
   const steering = useSteering(bettas);
+  const [hinting, setHinting] = useState(true);
+  useEffect(() => {
+    setHinting(true);
+    const timer = setTimeout(() => setHinting(false), HINT_MS);
+    return () => clearTimeout(timer);
+  }, [bettas.length]);
   const [opening] = useState(() => createGridLayout(gridSize));
   const fish = useRef(new Map<string, Fish>());
   const els = useRef(new Map<string, HTMLDivElement>());
   const flips = useRef(new Map<string, HTMLDivElement>());
   const steers = useRef(new Map<string, Steer & { at: number }>());
+  const bubbleLayer = useRef<HTMLDivElement>(null);
+  // Each betta's own icons (what its visitor did in the feed), for its bubbles.
+  const icons = useRef(new Map<string, ReactionKind[]>());
+  icons.current = new Map(bettas.map((p) => [p.id, growIcons(p.stats)]));
   const current = useRef<WaterCurrent>(createWaterCurrent());
   const ready = useRef(false);
   const readyCallback = useRef(onReady);
@@ -149,6 +171,10 @@ export function Open({ players, gridSize, socket, handoff, onReady }: {
     let raf = 0;
     let last = performance.now();
     const encounters = createEncounters(last);
+    const layer = bubbleLayer.current;
+    const bubbles = layer ? createMeetBubbles(layer, (id) => icons.current.get(id) ?? growIcons(null)) : null;
+    // Where each betta was drawn last frame (projected px), for the bubbles.
+    const seen = new Map<string, { x: number; y: number; scale: number }>();
     let fishCount = 0;
     const tick = (now: number) => {
       const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
@@ -191,6 +217,9 @@ export function Open({ players, gridSize, socket, handoff, onReady }: {
             meet(o, id, g, now);
             // Counted for both betta cards (the server takes it from the admin projection only).
             socket.current?.emit("met", { a: id, b: otherId });
+            const sa = seen.get(id);
+            const sb = seen.get(otherId);
+            if (sa && sb) bubbles?.meet(now, id, sa, otherId, sb, genomeDistance(g, o.genome) < SIMILAR);
           }
           if (met === "bump") {
             const flat = Math.hypot(dx, dy) || 1;
@@ -201,6 +230,7 @@ export function Open({ players, gridSize, socket, handoff, onReady }: {
           } else if (met === "together") {
             takeOn(f, otherId, o.genome, dt, now);
             takeOn(o, id, g, dt, now);
+            bubbles?.together(now, dt, id, otherId);
           }
           if (d < personal) {
             const push = (1 - d / personal) * 420 * (0.5 + g.boundary);
@@ -215,10 +245,13 @@ export function Open({ players, gridSize, socket, handoff, onReady }: {
           }
         }
 
-        if (f.x < EDGE) ax += (EDGE - f.x) * 6;
-        if (f.x > STAGE_W - EDGE) ax -= (f.x - (STAGE_W - EDGE)) * 6;
-        if (f.y < EDGE * 0.7) ay += (EDGE * 0.7 - f.y) * 6;
-        if (f.y > STAGE_H - EDGE * 0.7) ay -= (f.y - (STAGE_H - EDGE * 0.7)) * 6;
+        const wall = tankLimits(f.depth);
+        const reach = (steering ? STEERED_EDGE : EDGE) / wall.scale;
+        const reachY = steering ? reach : reach * 0.7;
+        if (f.x < wall.x0 + reach) ax += (wall.x0 + reach - f.x) * 6;
+        if (f.x > wall.x1 - reach) ax -= (f.x - (wall.x1 - reach)) * 6;
+        if (f.y < wall.y0 + reachY) ay += (wall.y0 + reachY - f.y) * 6;
+        if (f.y > wall.y1 - reachY) ay -= (f.y - (wall.y1 - reachY)) * 6;
 
         f.vx = (f.vx + ax * dt) * (1 - 0.8 * dt);
         f.vy = (f.vy + ay * dt) * (1 - 0.8 * dt);
@@ -229,21 +262,23 @@ export function Open({ players, gridSize, socket, handoff, onReady }: {
         }
         const before = projectTankPoint(f.x, f.y, f.depth);
         const water = waterAt(current.current, f.x, f.y, f.depth, id);
-        f.x = MathUtils.clamp(f.x + (f.vx + water.x) * dt, 30, STAGE_W - 30);
-        f.y = MathUtils.clamp(f.y + (f.vy + water.y) * dt, 26, STAGE_H - 26);
         f.depth = MathUtils.clamp(f.depth + ((f.preferredDepth - f.depth) * 0.28 + water.depth) * dt, 0, TANK_DEPTH - 60);
+        const limit = tankLimits(f.depth);
+        f.x = MathUtils.clamp(f.x + (f.vx + water.x) * dt, limit.x0, limit.x1);
+        f.y = MathUtils.clamp(f.y + (f.vy + water.y) * dt, limit.y0, limit.y1);
         // Heading and pitch follow the swimming only; a knock-back then moves the body.
         const swum = projectTankPoint(f.x, f.y, f.depth);
         f.screenVx = (swum.x - before.x) / dt;
         f.screenVy = (swum.y - before.y) / dt;
         if (f.kx !== 0 || f.ky !== 0) {
-          f.x = MathUtils.clamp(f.x + f.kx * dt, 30, STAGE_W - 30);
-          f.y = MathUtils.clamp(f.y + f.ky * dt, 26, STAGE_H - 26);
+          f.x = MathUtils.clamp(f.x + f.kx * dt, limit.x0, limit.x1);
+          f.y = MathUtils.clamp(f.y + f.ky * dt, limit.y0, limit.y1);
           const fade = Math.exp(-KNOCK_DECAY * dt);
           f.kx = Math.abs(f.kx) < 1 ? 0 : f.kx * fade;
           f.ky = Math.abs(f.ky) < 1 ? 0 : f.ky * fade;
         }
         const projected = f.kx === 0 && f.ky === 0 ? swum : projectTankPoint(f.x, f.y, f.depth);
+        seen.set(id, projected);
         if (f.screenVx < -8) f.dir = -1;
         else if (f.screenVx > 8) f.dir = 1;
 
@@ -252,10 +287,15 @@ export function Open({ players, gridSize, socket, handoff, onReady }: {
         const flip = flips.current.get(id);
         if (flip) flip.style.transform = `scaleX(${f.dir}) rotate(${-f.dir * swimmingPitch(f.screenVx, f.screenVy)}rad)`;
       }
+      for (const id of seen.keys()) if (!fish.current.has(id)) seen.delete(id);
+      bubbles?.frame(now, dt, (id) => seen.get(id));
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      bubbles?.clear();
+    };
   }, []);
 
   return (
@@ -289,9 +329,27 @@ export function Open({ players, gridSize, socket, handoff, onReady }: {
         </div>
       ))}
 
-      {steering && <Hint kind="steer" size={64} className={styles.hint} />}
+      <div ref={bubbleLayer} className={styles.bubbles} />
+
+      {steering && hinting && <Hint kind="tilt" size={64} className={styles.hint} />}
     </section>
   );
+}
+
+/**
+ * Where a fish at `depth` may be, in tank coordinates, so that its body (as
+ * projected) stays MARGIN px inside the frame: the deeper, the smaller it is
+ * drawn and the further out in the tank that is.
+ */
+function tankLimits(depth: number) {
+  const { scale } = projectTankPoint(0, 0, depth);
+  const halfW = STAGE_W / 2 - (MARGIN + MODEL * scale * 0.5);
+  const halfH = STAGE_H / 2 - (MARGIN + MODEL * scale * 0.3);
+  return {
+    scale,
+    x0: STAGE_W / 2 - halfW / scale, x1: STAGE_W / 2 + halfW / scale,
+    y0: STAGE_H / 2 - halfH / scale, y1: STAGE_H / 2 + halfH / scale,
+  };
 }
 
 /** Leave a patch of `genome`'s colour on `fish`, vivid whatever the partner's own saturation; a full fish loses its oldest. */

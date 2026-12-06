@@ -4,11 +4,13 @@
 //   turn   a phone rocking left and right: turn your phone to look around
 //   tap    a finger tapping, with a ring: tap your phone
 //   steer  a dot circling inside a ring: steer with the console
+//   tilt   a phone lying flat, its right edge then its top edge dipping, and a
+//          marble on its screen rolling that way: lay the phone flat and tilt it
 //   swipe  a finger sliding up under a chevron: swipe up to release
 
 import styles from "./Hint.module.css";
 
-export function Hint({ kind, size = 72, className }: { kind: "turn" | "tap" | "steer" | "swipe"; size?: number; className?: string }) {
+export function Hint({ kind, size = 72, className }: { kind: "turn" | "tap" | "steer" | "swipe" | "tilt"; size?: number; className?: string }) {
   return (
     <svg className={`${styles.hint} ${className ?? ""}`} style={{ width: size }} viewBox="0 0 64 48" aria-hidden>
       {kind === "turn" && (
@@ -37,6 +39,14 @@ export function Hint({ kind, size = 72, className }: { kind: "turn" | "tap" | "s
             <path d="M29 30 V15 a3 3 0 0 1 6 0 V27 l6.5 1.6 a3.2 3.2 0 0 1 2.4 3.6 L43 40 H30 L25.5 33.5 a2.4 2.4 0 0 1 3.5 -3.2 Z" />
           </g>
         </>
+      )}
+      {kind === "tilt" && (
+        <g className={styles.tip}>
+          {/* Lying flat, seen from in front and above: the far (top) edge narrower. */}
+          <path d="M24 11 H40 L45 37 H19 Z" />
+          <path d="M29.5 34 h5" />
+          <circle className={`${styles.dot} ${styles.roll}`} cx="32" cy="24" r="2.6" />
+        </g>
       )}
       {kind === "steer" && (
         <>
