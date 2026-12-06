@@ -3,10 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useBetta } from "@/hooks/useBetta";
 import { getPlayerId, shortTag } from "@/lib/playerId";
-import { CALL_MS, DARK_MS, TAPS_PER_PLAYER, WAKE_TEXT, WAKE_TYPE_DELAY_MS, wakeTypedAfter, type ClientToServer, type Hello, type Steer } from "@/lib/protocol";
+import { CALL_MS, DARK_MS, GROW_MS, TAPS_PER_PLAYER, WAKE_TEXT, WAKE_TYPE_DELAY_MS, wakeTypedAfter, type ClientToServer, type Hello, type Steer } from "@/lib/protocol";
 import { WaterBackdrop } from "@/app/_components/PaintedWater";
 import { unlockAudio } from "@/app/_components/sound";
-import { crack, shatter } from "@/app/_components/chimes";
+import { bloom, cardIn, crack, preloadChimes, shatter } from "@/app/_components/chimes";
 import { BettaCard } from "./card/BettaCard";
 import { TiltConsole } from "./controls/TiltConsole";
 import { FakeFeed } from "./modes/FakeFeed";
@@ -14,13 +14,22 @@ import { LookAround } from "./LookAround";
 import { Cell } from "./Cell";
 import { Helper } from "./Helper";
 import { MODAL_HOLD_MS, WakeModal } from "./WakeModal";
+import { StartGate } from "./StartGate";
 import { Subtitle } from "@/app/screen/scenes/Subtitle";
 import styles from "./phone.module.css";
 
 export function Phone({ room, socketUrl }: { room: string; socketUrl: string | null }) {
+  // Nothing joins until the start screen's tap (sound, motion, then the room).
+  const [started, setStarted] = useState(false);
+  const start = useCallback(() => {
+    setStarted(true);
+    preloadChimes();
+  }, []);
   // The id lives in localStorage, so it can only be read after mount.
   const [hello, setHello] = useState<Hello | null>(null);
-  useEffect(() => setHello({ role: "phone", room, playerId: getPlayerId() }), [room]);
+  useEffect(() => {
+    if (started) setHello({ role: "phone", room, playerId: getPlayerId() });
+  }, [room, started]);
   // Taps in the feed unlock audio before the cell needs it.
   useEffect(unlockAudio, []);
 
@@ -47,6 +56,11 @@ export function Phone({ room, socketUrl }: { room: string; socketUrl: string | n
   const revealAt = me?.revealAt == null ? null : me.revealAt - clockOffset;
   const darkened = useAfter(revealAt === null ? null : revealAt - DARK_MS);
   const revealed = useAfter(revealAt);
+  // The adult forming here and on the projection at once; then, after open, the card. Each rings once, as it happens.
+  const grownAt = revealAt === null ? null : revealAt + GROW_MS;
+  const grown = useAfter(grownAt);
+  useOnArrival(grown, grownAt, bloom);
+  useOnArrival(cardDue, me?.openUntil ?? null, cardIn);
   // The input stage opens on the projection: the phones stay black for CALL_MS, then ring.
   const calledAt = state?.stage === "input" ? state.stageAt - clockOffset + CALL_MS : null;
   const called = useAfter(calledAt) || state?.stage !== "input";
@@ -60,6 +74,7 @@ export function Phone({ room, socketUrl }: { room: string; socketUrl: string | n
     broken.current = me?.broken;
   }, [me?.broken]);
 
+  if (!started) return <StartGate onStart={start} />;
   if (rejected) return <Centered>{rejected}</Centered>;
   if (!me || !state) return <Connecting />;
 
@@ -157,6 +172,16 @@ function Centered({ children, dim }: { children: React.ReactNode; dim?: boolean 
     </main>
   );
 }
+
+/** Calls `sound` when `due` turns true near `at`, not for a moment long past (a reload). */
+function useOnArrival(due: boolean, at: number | null, sound: () => void) {
+  const was = useRef(due);
+  useEffect(() => {
+    if (due && !was.current && at !== null && Date.now() - at < ARRIVAL_LATE_MS) sound();
+    was.current = due;
+  }, [due, at, sound]);
+}
+const ARRIVAL_LATE_MS = 1500;
 
 /** True once Date.now() passes `at` (epoch ms); re-renders at that moment. */
 function useAfter(at: number | null) {

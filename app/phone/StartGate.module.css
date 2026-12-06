@@ -1,0 +1,28 @@
+.root {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  background: #000;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: opacity 400ms ease-out;
+}
+
+.root[data-leaving="true"] {
+  opacity: 0;
+}
+
+/* The work's words: mono, white on a black box. */
+.box {
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid #fff;
+  background: #000;
+  color: #fff;
+  font: 400 14px / 1.35 var(--font-mono);
+}

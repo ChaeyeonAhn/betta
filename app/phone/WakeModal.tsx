@@ -38,7 +38,7 @@ export function WakeModal({ kind, onTap, from = 0 }: {
           <p className={styles.text}>{WAKE_TEXT.surf}</p>
         </div>
       )}
-      {kind === "question" && <Subtitle text={WAKE_TEXT.question} from={from} place="center" ring={false} />}
+      {kind === "question" && <Subtitle text={WAKE_TEXT.question} from={from} place="center" />}
     </div>
   );
 }

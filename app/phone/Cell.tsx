@@ -140,7 +140,7 @@ export function Cell({ state, me, slot, clockOffset, locked, onPush, onLook }: {
         />
       </BettaVisual>
       {beat === "look" && <Subtitle key={wakeAt} text={WAKE_TEXT.look} from={wakeAt}
-        hold={wakeTypedAfter(WAKE_TEXT.look) + LOOK_TEXT_HOLD_MS} place="low" ring={false} />}
+        hold={wakeTypedAfter(WAKE_TEXT.look) + LOOK_TEXT_HOLD_MS} place="low" />}
       {hint && <Hint kind={hint} size={64} className={styles.hint} />}
       {tappable && (
         <div className={styles.gauge}>

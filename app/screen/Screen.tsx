@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useBetta } from "@/hooks/useBetta";
-import { creak } from "@/app/_components/chimes";
+import { creak, release } from "@/app/_components/chimes";
 import type { AdminCommand, Hello, Look, Reaction, SessionState } from "@/lib/protocol";
 import { ProjectionControls } from "./ProjectionControls";
 import { Landing } from "./Landing";
@@ -158,10 +158,14 @@ export function Screen({ room, adminKey, socketUrl }: Props) {
   }, [stage, state?.roundId]);
   useEffect(() => {
     if (!openReady) return;
+    // The walls come down for good: only when the grid fades over the tank, not on a reload into open.
+    if (leavingRef.current) release();
     const timer = setTimeout(() => setFaded(true), GRID_FADE_MS);
     return () => clearTimeout(timer);
   }, [openReady]);
   const gridState = caged ? state : leaving;
+  const leavingRef = useRef(leaving);
+  leavingRef.current = leaving;
 
   return (
     <main className={styles.root} data-stage={stage} data-connected={connected}>

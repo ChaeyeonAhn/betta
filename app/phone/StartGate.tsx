@@ -1,0 +1,35 @@
+"use client";
+
+// The phone's first screen, before it joins: "turn your sound on" and
+// "tap to dive in", white on black boxes. That one tap unlocks the page's
+// audio (with a silent note, so iOS lets it play), asks iOS for the motion
+// sensor, and only then joins the room, so the visitor's icon drops into the
+// projection's pool the moment they tap.
+
+import { useState } from "react";
+import { audioContext, output, unlockAudio } from "@/app/_components/sound";
+import { requestMotion } from "./motion";
+import styles from "./StartGate.module.css";
+
+export function StartGate({ onStart }: { onStart: () => void }) {
+  const [leaving, setLeaving] = useState(false);
+  const start = () => {
+    if (leaving) return;
+    setLeaving(true);
+    unlockAudio();
+    const c = audioContext();
+    void c.resume();
+    const silent = c.createBufferSource();
+    silent.buffer = c.createBuffer(1, 1, c.sampleRate);
+    silent.connect(output());
+    silent.start();
+    // Join once the motion prompt is answered, so the water moves from its first frame.
+    void requestMotion().then(onStart);
+  };
+  return (
+    <main className={styles.root} data-leaving={leaving} onClick={start}>
+      <p className={styles.box}>turn your sound on</p>
+      <p className={styles.box}>tap to dive in</p>
+    </main>
+  );
+}
