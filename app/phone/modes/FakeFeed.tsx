@@ -13,6 +13,7 @@ import insta from "./feed/Insta.module.css";
 import { FeedPhoto, PostView, type FeedPost, type Log } from "./feed/PostView";
 import { Stories, TabBar, TopBar } from "./feed/InstaChrome";
 import { PushBanner } from "./feed/PushBanner";
+import { StoryViewer } from "./feed/StoryViewer";
 
 type Banner = { notice: Notice; key: string; at: number };
 type Send = ClientToServer["feed"];
@@ -272,6 +273,8 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
       return next;
     });
   };
+  // A story opened from the row (only to look at; nothing is recorded).
+  const [story, setStory] = useState<number | null>(null);
   // The tab bar's +: a post of their own, counted once; a moment of "Shared" each time.
   const [toast, setToast] = useState(0);
   const newPost = () => {
@@ -303,7 +306,7 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
             if (active && el.scrollTop + el.clientHeight > el.scrollHeight - MORE_PX) setPages((n) => n + 1);
           }}
         >
-          <Stories name={ownName} onTap={pop} />
+          <Stories name={ownName} onTap={pop} onOpen={(i) => { pop(); setStory(i); }} />
           {feed.map((post) => (
             <PostView
               key={post.key}
@@ -325,6 +328,7 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
         </main>
 
         <TabBar name={ownName} onPost={newPost} onTap={pop} />
+        {active && story !== null && <StoryViewer start={story} onClose={() => setStory(null)} onStep={pop} />}
         {toast > 0 && <div key={toast} className={insta.toast}>{posted ? "Shared to your feed" : "Sharing…"}</div>}
 
         {/* Notifications, as the phone's own push banners: tap opens one, a flick up clears it. */}

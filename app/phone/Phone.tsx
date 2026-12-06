@@ -15,11 +15,20 @@ import { Cell } from "./Cell";
 import { Helper } from "./Helper";
 import { MODAL_HOLD_MS, WakeModal } from "./WakeModal";
 import { StartGate } from "./StartGate";
+import { AudioCheck } from "./AudioCheck";
 import { preloadPiano, startPiano } from "@/app/_components/piano";
 import { Subtitle } from "@/app/screen/scenes/Subtitle";
 import styles from "./phone.module.css";
 
 export function Phone({ room, socketUrl }: { room: string; socketUrl: string | null }) {
+  // ?debug=audio: a readout of the phone's sound over everything (AudioCheck).
+  const [audioDebug, setAudioDebug] = useState(false);
+  useEffect(() => setAudioDebug(new URLSearchParams(location.search).get("debug") === "audio"), []);
+  const view = <PhoneView room={room} socketUrl={socketUrl} />;
+  return audioDebug ? <>{view}<AudioCheck /></> : view;
+}
+
+function PhoneView({ room, socketUrl }: { room: string; socketUrl: string | null }) {
   // Nothing joins until the start screen's tap (sound, motion, then the room).
   const [started, setStarted] = useState(false);
   const start = useCallback(() => {

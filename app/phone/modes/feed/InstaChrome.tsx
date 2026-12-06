@@ -48,8 +48,8 @@ export function TopBar({ onTap }: { onTap: () => void }) {
   );
 }
 
-/** The row of round faces at the top of the feed: the visitor's own first, then everyone who posts. */
-export function Stories({ name, onTap }: { name: string; onTap: () => void }) {
+/** The row of round faces at the top of the feed: the visitor's own first, then everyone who posts (each opens their story). */
+export function Stories({ name, onTap, onOpen }: { name: string; onTap: () => void; onOpen: (index: number) => void }) {
   return (
     <div className={styles.stories}>
       <button className={styles.story} onClick={onTap}>
@@ -59,8 +59,8 @@ export function Stories({ name, onTap }: { name: string; onTap: () => void }) {
         </span>
         <span className={styles.storyName}>Your story</span>
       </button>
-      {AUTHORS.map((author) => (
-        <button key={author} className={styles.story} onClick={onTap}>
+      {AUTHORS.map((author, i) => (
+        <button key={author} className={styles.story} onClick={() => onOpen(i)}>
           <span className={styles.storyRing}><AuthorAvatar author={author} size={62} /></span>
           <span className={styles.storyName}>{author}</span>
         </button>

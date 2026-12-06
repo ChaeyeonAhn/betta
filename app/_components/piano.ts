@@ -42,7 +42,11 @@ const TOP = ["F#5", "E5", "D5", "A4", "B4"];
 
 let piano: Promise<{ Tone: typeof ToneModule; sampler: ToneModule.Sampler }> | null = null;
 
+/** What the piano is doing, for the phone's audio check (`?debug=audio`). */
+export const pianoStatus = { stage: "idle" as "idle" | "loading" | "ready" | "failed", bars: 0, error: "" };
+
 function load() {
+  if (!piano) pianoStatus.stage = "loading";
   piano ??= loadTone().then(async (Tone) => {
     const reverb = new Tone.Reverb({ decay: 5, preDelay: 0.02, wet: 0.32 }).toDestination();
     await reverb.ready;
@@ -57,9 +61,14 @@ function load() {
       volume: -15,
     }).connect(reverb);
     await Tone.loaded();
+    pianoStatus.stage = "ready";
     return { Tone, sampler };
   });
-  piano.catch(() => { piano = null; });
+  piano.catch((error) => {
+    piano = null;
+    pianoStatus.stage = "failed";
+    pianoStatus.error = String(error);
+  });
   return piano;
 }
 
@@ -90,6 +99,7 @@ export function startPiano() {
       if (nextAt === null || nextAt < now) nextAt = now + 0.3;
       while (nextAt < now + AHEAD) {
         playBar(sampler, bar++, nextAt);
+        pianoStatus.bars = bar;
         nextAt += BAR;
       }
     }).catch((error) => console.warn("[betta] piano failed", error));
@@ -112,4 +122,11 @@ function playBar(sampler: ToneModule.Sampler, bar: number, at: number) {
   if (Math.random() < 0.45) {
     sampler.triggerAttackRelease(TOP[Math.floor(Math.random() * TOP.length)], BAR * 0.6, at + STEP * 4, 0.3 * swell);
   }
+}
+
+/** The audio check's test: one loud chord now, whatever else is going on. */
+export function testPiano() {
+  void load().then(({ Tone, sampler }) => {
+    sampler.triggerAttackRelease(["D4", "F#4", "A4"], 1.5, Tone.now(), 1);
+  }).catch(() => {});
 }
