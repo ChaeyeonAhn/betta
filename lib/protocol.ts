@@ -186,7 +186,7 @@ export const WAKE_TEXT = {
 /** How long each timed beat lasts. `look` ends on the room (below); `go` lasts until the walls are down. */
 export const WAKE_BEAT_MS: Partial<Record<WakeBeat, number>> = {
   enter: 10_000,
-  escape: 16_000,
+  escape: 22_000,
 };
 export const LOOK_MIN_MS = 16_000;
 export const LOOK_MAX_MS = 30_000;

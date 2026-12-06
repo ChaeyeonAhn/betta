@@ -1,7 +1,7 @@
 export type WaterEntry = "lobby" | "diving" | "underwater";
 
 /** The dive from the lobby into the water, slow enough to feel the way down. */
-export const WATER_ENTRY_MS = 5200;
+export const WATER_ENTRY_MS = 7800;
 /** The dive's water starts to clear onto the grid's (screen.module.css revealLattice: 80%). */
 export const DIVE_REVEAL_MS = WATER_ENTRY_MS * 0.8;
 export const WATER_ENTRY_REDUCED_MS = 160;

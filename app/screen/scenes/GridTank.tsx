@@ -47,7 +47,7 @@ import { GridReaction, type GridReactionEvent } from "./GridReaction";
 import { GrowOrbit } from "./GrowOrbit";
 import { GRID_CAMERA_DISTANCE, GRID_FISH, helperSpot, STAGE_H, STAGE_W, type createGridLayout, type GridHandoff } from "./gridLayout";
 import { swimmingPitch } from "./swimmingPitch";
-import { ENTER_MS, ESCAPE_BREAK_MS, ESCAPE_CRACKS_MS } from "./wake";
+import { ENTER_MS, ESCAPE_BREAK_MS, ESCAPE_CRACKS_MS, ESCAPE_SLOWER } from "./wake";
 
 type Point = [number, number, number];
 export type GridPlayer = {
@@ -483,7 +483,7 @@ function useReachedAt(at: number | null) {
  * A betta whose cell broke: it swims out through the open front to the glass
  * of the cell its visitor helps, waits there, and moves on when that one breaks.
  */
-function FreeBetta({ player, genome, layout, leaving, handoff, gray = false }: {
+function FreeBetta({ player, genome, layout, leaving, handoff, gray = false, slower = 1 }: {
   player: GridPlayer;
   genome: Genome;
   layout: Layout;
@@ -491,6 +491,8 @@ function FreeBetta({ player, genome, layout, leaving, handoff, gray = false }: {
   handoff?: GridHandoff;
   /** The wake's placeholder: a grey adult. */
   gray?: boolean;
+  /** Swims the same path this many times slower (the wake's placeholder). */
+  slower?: number;
 }) {
   const { slots, side } = layout;
   const group = useRef<Group>(null);
@@ -510,9 +512,11 @@ function FreeBetta({ player, genome, layout, leaving, handoff, gray = false }: {
     const m = motion.current ??= { p: leaving ? [...goal.current] : home, v: [0, 0, 0], dir: 1 };
     if (!leaving) {
       // A soft spring with a speed limit: it leaves its cell in a hurry and settles at the glass.
-      for (let i = 0; i < 3; i++) m.v[i] += ((goal.current[i] - m.p[i]) * 5 - m.v[i] * 3.4) * dt;
+      // Slower by k: the spring's stiffness over k², its damping and speed limit over k.
+      const stiff = 5 / (slower * slower), damp = 3.4 / slower, limit = 320 / slower;
+      for (let i = 0; i < 3; i++) m.v[i] += ((goal.current[i] - m.p[i]) * stiff - m.v[i] * damp) * dt;
       const speed = Math.hypot(...m.v);
-      if (speed > 320) m.v = m.v.map((v) => v * 320 / speed) as Point;
+      if (speed > limit) m.v = m.v.map((v) => v * limit / speed) as Point;
       for (let i = 0; i < 3; i++) m.p[i] += m.v[i] * dt;
     }
     const t = clock.elapsedTime + player.id.length;
@@ -577,7 +581,7 @@ function Escape({ from, slot, target, layout, leaving }: {
   }
   return (
     <FreeBetta player={{ id: ESCAPE_ID, genome: ESCAPE_GENOME, slot, broken: true, helping: target }}
-      genome={ESCAPE_GENOME} layout={layout} leaving={leaving} gray />
+      genome={ESCAPE_GENOME} layout={layout} leaving={leaving} gray slower={ESCAPE_SLOWER} />
   );
 }
 

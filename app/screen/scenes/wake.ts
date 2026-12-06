@@ -14,8 +14,10 @@ export const ENTER_MS = (WAKE_BEAT_MS.enter ?? 6000) - ENTER_DELAY_MS;
  * these (cracks.ts draws one more line each), a still moment, then the glass
  * gives way at ESCAPE_BREAK_MS and the fish is out.
  */
-export const ESCAPE_CRACKS_MS = [1200, 2600, 3700, 4600, 5300, 5900];
-export const ESCAPE_BREAK_MS = 7200;
+export const ESCAPE_CRACKS_MS = [1800, 3900, 5550, 6900, 7950, 8850];
+export const ESCAPE_BREAK_MS = 10_800;
+/** Its swim to the glass after that, this many times slower than a visitor's freed betta. */
+export const ESCAPE_SLOWER = 1.5;
 
 function hash01(text: string) {
   let h = 2166136261;
