@@ -17,7 +17,8 @@
 // Tone is loaded on first use, so it stays out of the server render and the first paint.
 
 import type * as ToneModule from "tone";
-import { audioContext, onMasterVolume } from "./sound";
+import { audioContext } from "./sound";
+import { loadTone } from "./tone";
 
 type Kit = {
   Tone: typeof ToneModule;
@@ -39,10 +40,7 @@ type Kit = {
 let kit: Promise<Kit> | null = null;
 
 function load() {
-  kit ??= import("tone").then(async (Tone) => {
-    Tone.setContext(audioContext());
-    // The room's volume (sound.ts output()) reaches Tone through its own destination.
-    onMasterVolume((volume) => { Tone.getDestination().volume.value = volume > 0 ? Tone.gainToDb(volume) : -Infinity; });
+  kit ??= loadTone().then(async (Tone) => {
     const reverb = new Tone.Reverb({ decay: 3.2, preDelay: 0.01, wet: 0.3 }).toDestination();
     await reverb.ready;
     // Low-passed so the letters are a muffled "dung", not a bright "ding".
