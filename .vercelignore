@@ -1,0 +1,13 @@
+# Kept out of `vercel deploy` (the CLI uploads the working tree).
+feedback/
+certificates/
+.env*
+# Ambient renders not used by the work (only 03 and 09 play).
+public/audio/ambient/01-*
+public/audio/ambient/02-*
+public/audio/ambient/04-*
+public/audio/ambient/05-*
+public/audio/ambient/06-*
+public/audio/ambient/07-*
+public/audio/ambient/08-*
+public/audio/ambient/10-*
