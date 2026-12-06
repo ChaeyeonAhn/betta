@@ -403,7 +403,9 @@
   color: #fff;
 }
 
+/* Takes the rest of the banner, so "now" sits at its right edge whatever the line's length. */
 .pushText {
+  flex: 1;
   display: grid;
   gap: 1px;
   min-width: 0;
