@@ -5,7 +5,7 @@
 // up clears it (its "ignore", what the × used to be). Short pulls spring back.
 
 import { useRef, useState } from "react";
-import { CameraIcon } from "./icons";
+import { BettagramMark } from "./icons";
 import styles from "./Insta.module.css";
 
 /** Movement under this is a tap, not a drag. */
@@ -78,7 +78,7 @@ export function PushBanner({ text, onTap, onDismiss }: { text: string; onTap: ()
       }}
       onKeyDown={(event) => { if (event.key === "Enter") onTap(); }}
     >
-      <span className={styles.pushIcon}><CameraIcon size={24} /></span>
+      <span className={styles.pushIcon}><BettagramMark size={38} /></span>
       <span className={styles.pushText}>
         <span className={styles.pushHead}><b>Bettagram</b><span>now</span></span>
         <span className={styles.pushBody}>{text}</span>
