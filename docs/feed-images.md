@@ -1,6 +1,6 @@
 # Bettagram images to make (handoff)
 
-These pictures are still missing from the phone's fake feed (`lib/feed.ts`). Until a file exists, the feed shows a grey placeholder with the picture's id and description (`FeedPhoto` in `app/phone/modes/feed/PostView.tsx`).
+These are the fake feed's own pictures (`lib/feed.ts`). All of m1–m16 and h1–h9 were generated on 12/11 with Figma's image generation (gpt-image-2.5-flare, in the Figma file "Bettagram feed photos") from the prompts below, and resized to 900×675 WebP; regenerate one by its row if it needs changing. Until a file exists, the feed shows a grey placeholder with the picture's id and description (`FeedPhoto` in `app/phone/modes/feed/PostView.tsx`).
 
 ## Files
 
