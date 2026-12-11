@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BANNER_MS, HATE_REPLIES, HATE_REPLY_GAP_MS, NOTICES, feedPage, noticeSchedule, personalize, type CardAction, type Notice } from "@/lib/feed";
-import { FEED_MS, WAKE_TEXT, type ClientToServer, type FeedEvent, type FeedExit } from "@/lib/protocol";
+import { FEED_MS, WAKE_TEXT, type ClientToServer, type FeedEvent } from "@/lib/protocol";
 import { WaterBackdrop } from "@/app/_components/PaintedWater";
 import { notify, preloadChimes } from "@/app/_components/chimes";
 import { loadSound, playSound } from "@/app/_components/sound";
@@ -67,19 +67,17 @@ function readEvents(storageKey: string, roundId: string): FeedEvent[] {
 
 /** "you're all caught up!" stands alone this long before the feed leaves for the water. */
 const EXIT_LEAD_MS = 1500;
-/** The flip (CSS, FakeFeed.module.css flipBack) takes this long. */
-const FLIP_MS = 1200;
 const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /**
  * The way out once the feed is over: "caught" (the box alone), "leaving" (the
- * room's FeedExit: flip or cube, with the deep water behind), then "gone": the
+ * box squares up into the cell, CubeExit, with the deep water behind), then "gone": the
  * water clears to the visitor's cell waiting under the feed (`under`; Phone),
  * or stays, for a visitor without one.
  */
 type ExitPhase = "none" | "caught" | "leaving" | "gone";
 
-export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, diveFrom = 0, feedExit = "flip", under = false, clockOffset, done, connected }: {
+export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, diveFrom = 0, under = false, clockOffset, done, connected }: {
   send: Send;
   roundId: string;
   storageKey: string;
@@ -88,8 +86,6 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
   called?: boolean;
   /** Local epoch ms the projection's dive began, for "diving…" while the phone waits to ring. */
   diveFrom?: number;
-  /** How the feed gives way to the water once it is over (the room's setting). */
-  feedExit?: FeedExit;
   /** The visitor's cell is already drawn under the feed: once out, the water clears to it. */
   under?: boolean;
   clockOffset: number;
@@ -158,10 +154,10 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
       return () => clearTimeout(timer);
     }
     if (exit === "leaving") {
-      const timer = setTimeout(() => setExit("gone"), reducedMotion() ? 900 : feedExit === "cube" ? CUBE_EXIT_MS : FLIP_MS);
+      const timer = setTimeout(() => setExit("gone"), reducedMotion() ? 900 : CUBE_EXIT_MS);
       return () => clearTimeout(timer);
     }
-  }, [exit, feedExit]);
+  }, [exit]);
   const intro = startedAt === null && !done && !startRequested;
   const active = deadline !== null && !done && !over;
   const serverTime = useCallback(() => Date.now() + clockOffset, [clockOffset]);
@@ -341,7 +337,7 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
   const cardContent = active && card ? personalize(card.notice, ownName).card : undefined;
 
   return (
-    <div className={styles.root} data-exit={reducedMotion() ? "fade" : feedExit} data-phase={exit} data-under={under}>
+    <div className={styles.root} data-exit={reducedMotion() ? "fade" : "cube"} data-phase={exit} data-under={under}>
       {/* Behind the app from the moment it is over: the deep water it leaves for. */}
       {exit !== "none" && <div className={styles.water}><WaterBackdrop deep /></div>}
       <div className={styles.screen}>
@@ -442,7 +438,7 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
       {/* The moment the 45 seconds are up (before the server has even heard), until the phone goes dark. */}
       {(over || done) && <WakeModal kind="caught" />}
       </div>
-      {feedExit === "cube" && (exit === "leaving" || exit === "gone") && caughtBox && !reducedMotion() && <CubeExit from={leftAt} box={caughtBox} />}
+      {(exit === "leaving" || exit === "gone") && caughtBox && !reducedMotion() && <CubeExit from={leftAt} box={caughtBox} />}
     </div>
   );
 }

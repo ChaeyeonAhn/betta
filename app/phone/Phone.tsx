@@ -116,7 +116,6 @@ function PhoneView({ room, socketUrl }: { room: string; socketUrl: string | null
         startedAt={me.feedStartedAt}
         called={called}
         diveFrom={state.stage === "input" ? state.stageAt - clockOffset : 0}
-        feedExit={state.feedExit}
         under={!!cellUnder}
         clockOffset={clockOffset}
         done={me.done}

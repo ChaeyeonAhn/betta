@@ -30,13 +30,11 @@ import {
   STIR_TAPS,
   TAPS_PER_PLAYER,
   STAGES,
-  FEED_EXITS,
   BLANK_GENOME,
   REVEAL_GLOW_MS,
   type AdminCommand,
   type ClientToServer,
   type FeedEvent,
-  type FeedExit,
   type Genome,
   type Phase,
   type ReactionKind,
@@ -115,8 +113,6 @@ const session = {
   fillAt: null as number | null,
   /** Grid stage: the wake-up beat before the glass can be tapped (protocol WAKE_BEATS). */
   wake: null as Omit<Wake, "pressure"> | null,
-  /** The phones' way out of the feed (setup panel); a reset keeps it. */
-  feedExit: "flip" as FeedExit,
   /** Players gone longer than FADE_MS: off the projection, but their betta waits for them until the round resets. */
   departed: new Map<string, Player>(),
 };
@@ -369,12 +365,6 @@ function runAdmin(command: AdminCommand) {
     case "reset":
       reset();
       break;
-    case "feedExit":
-      if (FEED_EXITS.includes(command.value)) {
-        session.feedExit = command.value;
-        scheduleBroadcast();
-      }
-      break;
     case "prune":
       for (const [id, player] of session.players) if (!player.socketId) session.players.delete(id);
       scheduleBroadcast();
@@ -420,7 +410,6 @@ function snapshot(): SessionState {
     fillAt: session.fillAt,
     gridSize: Math.max(1, session.gridSize),
     wake: session.wake && { ...session.wake, pressure: wakePressure() },
-    feedExit: session.feedExit,
   };
 }
 

@@ -137,16 +137,6 @@ export const REVEAL_HOLD_MS = 13_000;
  */
 export const CALL_MS = 20_000;
 
-/**
- * How each phone leaves the feed for the water once it is all caught up, chosen
- * for the whole room from the projection's setup panel (two to compare):
- *   flip  the app tips over backwards on its bottom edge and the water is behind it
- *   cube  the "caught up" box opens out into a wireframe cube, one cell of the
- *         grid, and the phone moves into it as the feed gives way to the water
- */
-export type FeedExit = "flip" | "cube";
-export const FEED_EXITS: readonly FeedExit[] = ["flip", "cube"];
-
 export type SessionState = {
   roundId: string;
   /** Snapshot epoch for phone clock-offset estimation. */
@@ -165,8 +155,6 @@ export type SessionState = {
   gridSize: number;
   /** Grid stage: the wake-up before the glass can be tapped (WAKE_BEATS), null in every other stage. */
   wake: Wake | null;
-  /** The room's way out of the feed (setup panel), kept across rounds. */
-  feedExit: FeedExit;
 };
 
 /**
@@ -235,9 +223,7 @@ export type AdminCommand =
   | { cmd: "goto"; stage: Stage }
   | { cmd: "reset" }
   /** Drop every player whose phone is disconnected, right now. */
-  | { cmd: "prune" }
-  /** The room's way out of the feed (FeedExit). */
-  | { cmd: "feedExit"; value: FeedExit };
+  | { cmd: "prune" };
 
 export type Steer = { x: number; y: number };
 

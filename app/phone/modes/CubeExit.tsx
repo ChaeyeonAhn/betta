@@ -1,6 +1,6 @@
 "use client";
 
-// The "cube" way out of the feed (protocol FeedExit): the "you're all caught
+// The way out of the feed: the "you're all caught
 // up!" box becomes the back of the visitor's own cell, seen straight on.
 //
 // Drawn as twelve SVG lines, moved every frame. First the box's outline
@@ -16,7 +16,7 @@ import { OUTSIDE_FOV, outsideDistance } from "@/app/screen/scenes/GridTank";
 import styles from "./FakeFeed.module.css";
 
 /** The whole move (ms): squaring up, then the depth opening (overlapping a little). */
-export const CUBE_EXIT_MS = 1300;
+export const CUBE_EXIT_MS = 2100;
 const SQUARE_END = 0.5;
 const DEPTH_START = 0.35;
 
