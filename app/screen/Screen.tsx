@@ -88,8 +88,8 @@ export function Screen({ room, adminKey, socketUrl }: Props) {
     }, Math.ceil(oldestReaction.at + REACTION_MS - performance.now()));
     return () => clearTimeout(timer);
   }, [oldestReaction]);
-  // The tank hum runs under every stage, from the lobby on.
-  useAmbience(true);
+  // The tank hum runs under every stage from the lobby on, except the open tank: there the ensemble is enough.
+  useAmbience(state?.stage !== "open");
   useWakeAudio(state, clockOffset);
   // The music is the room's, not the phones'. Silent through the feed; the piano comes in as
   // the camera pulls back over the filling grid (born, from fillAt); all of it fades out as each
