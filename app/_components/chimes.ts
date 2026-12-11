@@ -9,7 +9,7 @@
 //   creak    a cell straining as its visitor looks around
 //   notify   a phone's notification, bright and unfiltered, to make the room look down
 //   bloom    the phone's betta becoming its adult: a low swell and a slow rising bell
-//   cardIn   the betta card arriving: two soft bell notes
+//   cardIn   the betta card arriving: a bright bell rising A–C#–E–A over a soft chord, a high glint on top
 //   joined   a new visitor's icon landing in the lobby pool: one bell, like the subtitle's
 //   release  the grid going and the open tank coming: one low, soft chord that
 //            breathes in and fades (no glass, no rush of water, nothing bright)
@@ -201,11 +201,12 @@ export function bloom() {
   });
 }
 
-/** The betta card arriving on the phone: two soft bell notes. */
+/** The betta card arriving on the phone: unmistakable but gentle, the notification's bright bell rising over a soft chord. */
 export function cardIn() {
-  play(({ bell }, now) => {
-    bell.triggerAttackRelease("A4", 0.5, now, 0.5);
-    bell.triggerAttackRelease("E5", 0.9, now + 0.16, 0.45);
+  play(({ ping, ring, swell }, now) => {
+    swell.triggerAttackRelease(["A3", "E4"], 1.6, now, 0.45);
+    ["A4", "C#5", "E5", "A5"].forEach((note, i) => ping.triggerAttackRelease(note, 0.9, now + i * 0.13, 0.62 - i * 0.04));
+    ring.triggerAttackRelease("E6", 0.6, now + 0.5, 0.35);
   });
 }
 

@@ -76,7 +76,7 @@ function PhoneView({ room, socketUrl }: { room: string; socketUrl: string | null
   const grownAt = revealAt === null ? null : revealAt + GROW_MS;
   const grown = useAfter(grownAt);
   useOnArrival(grown, grownAt, bloom);
-  useOnArrival(cardDue, me?.openUntil ?? null, cardIn);
+  useOnArrival(cardDue, me?.openUntil ?? null, cardArrived);
   // The input stage opens on the projection: the phones stay black for CALL_MS, then ring.
   const calledAt = state?.stage === "input" ? state.stageAt - clockOffset + CALL_MS : null;
   const called = useAfter(calledAt) || state?.stage !== "input";
@@ -157,6 +157,12 @@ function PhoneView({ room, socketUrl }: { room: string; socketUrl: string | null
 
   // The lobby, and any moment in between: just the water to look around in.
   return <LookAround />;
+}
+
+/** The card arriving: its sound, and a buzz to look down. */
+function cardArrived() {
+  cardIn();
+  navigator.vibrate?.([30, 60, 30, 60, 90]);
 }
 
 const CONNECTING = "connecting to the tank";

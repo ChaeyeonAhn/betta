@@ -118,7 +118,7 @@ const toBlob = (canvas: HTMLCanvasElement) =>
   new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("card"))), "image/png"));
 
 /** The app's colours on the profile page (a photo app's dark mode, as the phone's feed). */
-const APP = { ink: "#f5f5f5", dim: "#a8a8a8", button: "#363636", link: "#e0f1ff", sep: "#262626" };
+const APP = { ink: "#f5f5f5", button: "#363636", link: "#e0f1ff", sep: "#262626" };
 
 /** A 24-unit line icon (SVG path data, as the feed's icons) at (x, y), `size` px. */
 function icon(ctx: CanvasRenderingContext2D, d: string, x: number, y: number, size: number, filled = false) {
@@ -179,17 +179,16 @@ function storyRing(ctx: CanvasRenderingContext2D, x: number, y: number, r: numbe
  * following, the visitor's name, the betta's bio, the profile buttons, a row of
  * highlights, the grid tabs, and its posts (bettaPosts.ts) running off the bottom.
  */
-export async function composeProfile({ fish, genome, stats, name, seed, date }: CardInput): Promise<Blob> {
+export async function composeProfile({ fish, genome, stats, name, seed }: CardInput): Promise<Blob> {
   await document.fonts?.ready;
   const { canvas, ctx } = page();
-  const { W, frame } = CARD;
+  const { W, H, frame } = CARD;
   const left = frame + 34;
   const right = W - frame - 34;
-  // The app's screen: inside the frame, down to a line above the card's footer.
-  const screenBottom = CARD.footer - 50;
+  // The app's screen: the whole of the frame (this card has no footer; the social card keeps one).
   ctx.save();
   ctx.beginPath();
-  ctx.rect(frame + 1, frame + 1, W - frame * 2 - 2, screenBottom - frame - 1);
+  ctx.rect(frame + 1, frame + 1, W - frame * 2 - 2, H - frame * 2 - 2);
   ctx.clip();
 
   // The top bar: the handle with its chevron; new post and the menu.
@@ -221,22 +220,19 @@ export async function composeProfile({ fish, genome, stats, name, seed, date }: 
     ctx.fillText(label, cx, 290);
   });
 
-  // The visitor's name, what it is, its bio, a link.
+  // The visitor's name, its bio, a link.
   ctx.textAlign = "left";
   ctx.fillStyle = APP.ink;
   font(ctx, 30, 700);
   ctx.fillText(name, left, 392);
-  ctx.fillStyle = APP.dim;
   font(ctx, 28);
-  ctx.fillText("Betta fish", left, 432);
-  ctx.fillStyle = APP.ink;
-  ctx.fillText(bio(socialAxes(stats)), left, 470);
+  ctx.fillText(bio(socialAxes(stats)), left, 432);
   ctx.fillStyle = APP.link;
   font(ctx, 28, 600);
-  ctx.fillText("betta-sigma.vercel.app", left, 508);
+  ctx.fillText("betta-sigma.vercel.app", left, 470);
 
   // Edit profile · Share profile · suggest people.
-  const buttonsTop = 536;
+  const buttonsTop = 498;
   const buttonH = 66;
   const small = 72;
   const wide = (right - left - small - 16) / 2;
@@ -258,7 +254,7 @@ export async function composeProfile({ fish, genome, stats, name, seed, date }: 
   button(right - small, small, undefined, ICON.personPlus);
 
   // Highlights: a few of its own pictures in rings, and New.
-  const highlightY = 690;
+  const highlightY = 652;
   const highlightR = 56;
   const highlights = ["tank", "grid", "feed", "friends"];
   const step = 168;
@@ -290,7 +286,7 @@ export async function composeProfile({ fish, genome, stats, name, seed, date }: 
   }
 
   // The grid's tabs: posts (on, underlined), reels, tagged.
-  const tabsY = 832;
+  const tabsY = 794;
   const third = (W - frame * 2) / 3;
   [ICON.grid, ICON.reels, ICON.tagged].forEach((path, i) => {
     const cx = frame + third * (i + 0.5);
@@ -313,11 +309,6 @@ export async function composeProfile({ fish, genome, stats, name, seed, date }: 
     ctx.drawImage(post, x, y, tile, tile);
   });
   ctx.restore();
-
-  // The screen's edge, then the card's own footer.
-  ctx.fillStyle = "#fff";
-  ctx.fillRect(frame, screenBottom, W - frame * 2, 2);
-  footer(ctx, date);
   return toBlob(canvas);
 }
 

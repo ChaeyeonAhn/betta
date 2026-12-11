@@ -16,6 +16,9 @@
 // Two that collide are also knocked apart. Each meeting also sends up their
 // SNS icons in bubbles (meetBubbles.ts): one growing bubble shared by two alike
 // bettas swimming together, a small one each for two unlike ones.
+// Once a visitor's phone turns into the betta card, their betta swims their
+// own steering again, easing in (steerReplay.ts), so the tank stays alive
+// while the room looks at its cards.
 // Positions live in refs shared by the WebGL tank and the screen-space tags.
 
 import { Hint } from "@/app/_components/Hint";
@@ -31,6 +34,7 @@ import { BettaModel, type BettaMark } from "./BettaModel";
 import { MAX_MARKS } from "./bettaMaterial";
 import { createEncounters } from "./encounters";
 import { createMeetBubbles } from "./meetBubbles";
+import { createSteerReplay } from "./steerReplay";
 import { growIcons } from "./wake";
 import {
   createGridLayout, GRID_CAMERA_DISTANCE, GRID_FISH, projectedFishCenter, STAGE_H, STAGE_W, type GridHandoff,
@@ -106,6 +110,12 @@ export function Open({ players, gridSize, socket, handoff, onReady }: {
   const els = useRef(new Map<string, HTMLDivElement>());
   const flips = useRef(new Map<string, HTMLDivElement>());
   const steers = useRef(new Map<string, Steer & { at: number }>());
+  const [replay] = useState(createSteerReplay);
+  // A phone that has turned into its card (openUntil passed; useSteering re-renders then): its betta replays its steering.
+  useEffect(() => {
+    const now = Date.now();
+    for (const p of bettas) if (p.openUntil !== null && p.openUntil <= now) replay.start(p.id, performance.now());
+  });
   const bubbleLayer = useRef<HTMLDivElement>(null);
   // Each betta's own icons (what its visitor did in the feed), for its bubbles.
   const icons = useRef(new Map<string, ReactionKind[]>());
@@ -157,18 +167,26 @@ export function Open({ players, gridSize, socket, handoff, onReady }: {
       dir: vx < 0 ? -1 : 1, genome: p.genome!, kx: 0, ky: 0, marks: [], bonds: new Map(),
     });
   });
-  for (const id of fish.current.keys()) if (!bettas.some((p) => p.id === id)) fish.current.delete(id);
+  for (const id of fish.current.keys()) {
+    if (bettas.some((p) => p.id === id)) continue;
+    fish.current.delete(id);
+    replay.forget(id);
+  }
 
   // Tilt steering relayed by the server.
   useEffect(() => {
     const s = socket.current;
     if (!s) return;
-    const onSteer = ({ playerId, x, y }: Steer & { playerId: string }) => steers.current.set(playerId, { x, y, at: performance.now() });
+    const onSteer = ({ playerId, x, y }: Steer & { playerId: string }) => {
+      const at = performance.now();
+      steers.current.set(playerId, { x, y, at });
+      replay.record(playerId, x, y, at);
+    };
     s.on("steer", onSteer);
     return () => {
       s.off("steer", onSteer);
     };
-  }, [socket]);
+  }, [socket, replay]);
 
   useEffect(() => {
     let raf = 0;
@@ -198,15 +216,22 @@ export function Open({ players, gridSize, socket, handoff, onReady }: {
         const g = f.genome;
 
         const s = steers.current.get(id);
-        const steering = s && now - s.at < STEER_STALE_MS && Math.hypot(s.x, s.y) > 0.08;
-        if (steering) {
-          ax += (s.x * MAX_SPEED - f.vx) * 3;
-          ay += (s.y * MAX_SPEED - f.vy) * 3;
-        } else {
-          f.wander += (Math.random() - 0.5) * dt * 3.0;
-          ax += Math.cos(f.wander) * 40;
-          ay += Math.sin(f.wander) * 18;
+        const live = !!s && now - s.at < STEER_STALE_MS && Math.hypot(s.x, s.y) > 0.08;
+        // After the card: the visitor's own steering again, its hold easing in (k), wandering under it.
+        const r = live ? null : replay.at(id, now);
+        const k = r && Math.hypot(r.x, r.y) > 0.08 ? r.strength : 0;
+        const steer = live ? s : k > 0 ? r! : null;
+        const hold = live ? 1 : k;
+        if (steer) {
+          ax += (steer.x * MAX_SPEED - f.vx) * 3 * hold;
+          ay += (steer.y * MAX_SPEED - f.vy) * 3 * hold;
         }
+        if (hold < 1) {
+          f.wander += (Math.random() - 0.5) * dt * 3.0;
+          ax += Math.cos(f.wander) * 40 * (1 - hold);
+          ay += Math.sin(f.wander) * 18 * (1 - hold);
+        }
+        const steering = hold > 0.5;
 
         const personal = 70 + g.boundary * 160;
         for (const [otherId, o] of all) {
@@ -306,7 +331,7 @@ export function Open({ players, gridSize, socket, handoff, onReady }: {
       cancelAnimationFrame(raf);
       bubbles?.clear();
     };
-  }, []);
+  }, [replay]);
 
   return (
     <section className={styles.root}>
