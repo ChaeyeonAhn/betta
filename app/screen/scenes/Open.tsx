@@ -119,7 +119,7 @@ export function Open({ players, gridSize, socket, handoff, onReady }: {
   const bubbleLayer = useRef<HTMLDivElement>(null);
   // Each betta's own icons (what its visitor did in the feed), for its bubbles.
   const icons = useRef(new Map<string, ReactionKind[]>());
-  // Alike bettas that have met, for the threads of light between them (they stay while the tank is open).
+  // Alike bettas that have met, for the threads of light between them (showing whenever the two are close again).
   const threads = useRef(new Map<string, Thread>());
   icons.current = new Map(bettas.map((p) => [p.id, growIcons(p.stats)]));
   const current = useRef<WaterCurrent>(createWaterCurrent());

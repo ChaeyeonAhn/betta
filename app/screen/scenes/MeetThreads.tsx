@@ -3,20 +3,22 @@
 // Open stage: a thread of light between two alike bettas that have met
 // (Open.tsx adds the pair to `threads` on `near` or `bump` when
 // genomeDistance < SIMILAR). It runs from one to the other, sagging a little
-// and swaying, coloured from one betta's body colour to the other's, and it
-// stays for as long as the tank is open, so the room's meetings build up into a
-// web. A thread fades in over FADE_IN_S and glows brighter for a moment each
-// time the two meet again. One ribbon mesh for every thread, additive, behind
-// the fish (as CurrentTraces draws the water's traces).
+// and swaying, coloured from one betta's body colour to the other's. It shows
+// only while the two are close (SHOW_D, gone by HIDE_D), fading in over
+// RISE_S and out over FALL_S, so no long lines cross the tank. Once met, the
+// pair need not touch again: coming close is enough for the thread to show,
+// glowing brighter for a moment as it does. One ribbon mesh for every thread,
+// additive, behind the fish (as CurrentTraces draws the water's traces).
 
 import { useFrame } from "@react-three/fiber";
 import { useMemo, type RefObject } from "react";
-import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DoubleSide, DynamicDrawUsage } from "three";
+import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DoubleSide, DynamicDrawUsage, MathUtils } from "three";
 import type { Genome } from "@/lib/protocol";
 import { bettaBodyColor } from "./bettaMaterial";
 import { STAGE_H, STAGE_W } from "./gridLayout";
 
-export type Thread = { a: string; b: string; born: number; met: number };
+/** `seen`: how much it shows now (0–1, eased toward its distance's), and whether it was showing last frame. */
+export type Thread = { a: string; b: string; born: number; met: number; seen?: number; showing?: boolean };
 type Ends = { x: number; y: number; depth: number; genome: Genome };
 
 const MAX_THREADS = 80;
@@ -24,7 +26,11 @@ const SEGMENTS = 28;
 const VERTS = (SEGMENTS + 1) * 2;
 /** Half the ribbon's width, in stage px at depth 0. */
 const HALF_WIDTH = 6;
-const FADE_IN_S = 1.5;
+/** Fully there within SHOW_D (stage px, depth counted at 0.65 as encounters do), gone beyond HIDE_D. */
+const SHOW_D = 260;
+const HIDE_D = 420;
+const RISE_S = 0.6;
+const FALL_S = 1.2;
 const BASE = 0.55;
 /** A meeting again brightens the thread by this much, dying away over GLOW_S. */
 const GLOW = 0.55;
@@ -89,8 +95,9 @@ export function MeetThreads({ fish, threads }: {
     return { geometry, position, strength, pigment, from: new Color(), to: new Color(), mix: new Color() };
   }, []);
 
-  useFrame(({ clock }) => {
+  useFrame(({ clock }, delta) => {
     const now = performance.now();
+    const dt = Math.min(delta, 0.1);
     const time = clock.elapsedTime;
     const positions = field.position.array as Float32Array;
     const strengths = field.strength.array as Float32Array;
@@ -102,6 +109,15 @@ export function MeetThreads({ fish, threads }: {
       const a = fish.current.get(thread.a);
       const b = fish.current.get(thread.b);
       if (!a || !b) continue;
+      // Close enough to show: eased in quickly, out slowly; coming back into range glows like a meeting.
+      const apart = Math.hypot(b.x - a.x, b.y - a.y, (b.depth - a.depth) * 0.65);
+      const want = 1 - MathUtils.smoothstep(apart, SHOW_D, HIDE_D);
+      const seen = thread.seen ?? 0;
+      thread.seen = want > seen ? Math.min(want, seen + dt / RISE_S) : Math.max(want, seen - dt / FALL_S);
+      const showing = want > 0.5;
+      if (showing && thread.showing === false) thread.met = now;
+      thread.showing = showing;
+      if (thread.seen < 0.005) continue;
       const ax = a.x - STAGE_W / 2, ay = STAGE_H / 2 - a.y, az = -a.depth;
       const bx = b.x - STAGE_W / 2, by = STAGE_H / 2 - b.y, bz = -b.depth;
       const length = Math.hypot(bx - ax, by - ay);
@@ -113,7 +129,7 @@ export function MeetThreads({ fish, threads }: {
       const cx = (ax + bx) / 2 + Math.sin(time * 0.43 + seed * 1.7) * length * 0.04;
       const cy = (ay + by) / 2 - sag;
       const cz = (az + bz) / 2;
-      const fade = Math.min(1, (now - thread.born) / 1000 / FADE_IN_S);
+      const fade = thread.seen;
       const glow = GLOW * Math.exp(-(now - thread.met) / 1000 / GLOW_S);
       bettaBodyColor(a.genome.hue, a.genome.saturation, field.from).convertLinearToSRGB().lerp(WHITE, LIGHTEN);
       bettaBodyColor(b.genome.hue, b.genome.saturation, field.to).convertLinearToSRGB().lerp(WHITE, LIGHTEN);
