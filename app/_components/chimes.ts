@@ -6,7 +6,7 @@
 //   chime    one typed letter of the subtitle: a soft, low bell through a low-pass, a lower, longer one to end the line
 //   thud     one typed letter of "why not break it?": the letter bell an octave down, a low G to end it
 //   crack    a glass cracking: a sharp snap, a crackle and a glassy ring
-//   shatter  a glass giving way: a burst, a thump, then shards falling for a second and a half
+//   shatter  a glass giving way: a snap and a crackle, then glass pieces falling away, clinking and bouncing for two seconds
 //   creak    a cell straining as its visitor looks around
 //   notify   a phone's notification, bright and unfiltered, to make the room look down
 //   bloom    the phone's betta becoming its adult: a low swell and a slow rising bell
@@ -77,7 +77,7 @@ function load() {
       envelope: { attack: 0.001, decay: 0.35, sustain: 0, release: 0.3 },
       volume: -22,
     }).connect(reverb);
-    ring.maxPolyphony = 48;
+    ring.maxPolyphony = 96;
     const burst = new Tone.NoiseSynth({
       noise: { type: "white" },
       envelope: { attack: 0.002, decay: 0.9, sustain: 0 },
@@ -220,16 +220,23 @@ export function crack(strength = 0.6) {
 /** A glass giving way: the burst and the thump, then the shards falling. */
 export function shatter() {
   play(({ snap, burst, thump, tick, ring }, now) => {
-    snap.triggerAttackRelease(0.08, now, 1);
-    burst.triggerAttackRelease(0.9, now, 1);
-    thump.triggerAttackRelease(70, 0.4, now, 0.8);
-    for (let i = 0; i < 8; i++) {
-      tick.triggerAttackRelease(700 + Math.random() * 1400, 0.04, now + i * 0.03 + Math.random() * 0.02, 1 - i * 0.1);
+    // The pane cracks through: a sharp snap and a crackle, only a breath of noise and a soft knock under it.
+    snap.triggerAttackRelease(0.06, now, 0.9);
+    burst.triggerAttackRelease(0.2, now, 0.25);
+    thump.triggerAttackRelease(90, 0.2, now, 0.25);
+    for (let i = 0; i < 7; i++) {
+      tick.triggerAttackRelease(900 + Math.random() * 1600, 0.03, now + i * 0.022 + Math.random() * 0.015, 0.9 - i * 0.1);
     }
-    // Shards: thick at first, thinning out as they land.
-    for (let i = 0; i < 26; i++) {
-      const at = now + 0.08 + 1.5 * Math.pow(i / 26, 1.8) + Math.random() * 0.05;
-      ring.triggerAttackRelease(2200 + Math.random() * 4200, 0.12 + Math.random() * 0.2, at, 0.5 - (i / 26) * 0.35);
+    // Then the pieces falling away and landing: high glassy clinks, thick at first and thinning out
+    // over two seconds, many with a smaller bounce just after, a metal tick now and then.
+    const pieces = 44;
+    for (let i = 0; i < pieces; i++) {
+      const at = now + 0.06 + 2.1 * Math.pow(i / pieces, 1.7) + Math.random() * 0.04;
+      const pitch = 2600 + Math.random() * 5200;
+      const weight = 0.55 - (i / pieces) * 0.4;
+      ring.triggerAttackRelease(pitch, 0.05 + Math.random() * 0.1, at, weight);
+      if (Math.random() < 0.55) ring.triggerAttackRelease(pitch * (1.01 + Math.random() * 0.04), 0.04, at + 0.07 + Math.random() * 0.1, weight * 0.45);
+      if (Math.random() < 0.25) tick.triggerAttackRelease(1800 + Math.random() * 2400, 0.02, at + 0.01, weight * 0.8);
     }
   });
 }
