@@ -66,6 +66,16 @@
   font: 400 20px / 1.2 var(--font-mono);
 }
 
+/* Under the QR: the line's size, inverted (black on white, a black border). */
+.scan {
+  margin: 14px 0 0;
+  padding: 6px 12px;
+  border: 1px solid #000;
+  background: #fff;
+  color: #000;
+  font: 400 20px / 1.2 var(--font-mono);
+}
+
 .qrCard img {
   display: block;
   filter: brightness(0);

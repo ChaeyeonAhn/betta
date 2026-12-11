@@ -3,7 +3,7 @@ import { Screen } from "./Screen";
 
 export const metadata = { title: "betta · screen" };
 
-// The projection. Open on the laptop: /screen?room=betta&key=<ADMIN_KEY>
+// The projection. Open on the laptop: /screen?room=betta (a key only if the server sets ADMIN_KEY)
 //
 // Env, read per request (no restart of the client bundle needed):
 //   SOCKET_URL  betta server URL. Default: same host, port 4000.

@@ -17,6 +17,7 @@ export function Landing({ diving, onDiveEnd }: { diving: boolean; onDiveEnd: () 
         <div className={styles.qrCard}>
           <img src="/qr-code.svg" alt="QR code to join Betta on your phone" width={66} height={66} />
         </div>
+        <p className={styles.scan}>scan with your phone to join</p>
       </div>
     </section>
   );

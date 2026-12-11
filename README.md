@@ -39,9 +39,9 @@ Plan: `docs/plan.md`.
 | Next.js pages | Vercel, https://betta-sigma.vercel.app | `vercel deploy --prod` |
 | betta server | EC2 Seoul (t4g.micro), https://3-37-110-43.sslip.io | `pnpm deploy:server` |
 
-- The server box has no SSH port; `scripts/deploy-server.sh` goes through AWS Systems Manager. Needs `aws login --profile betta --region ap-northeast-2`.
+- The server box has no SSH port; `scripts/deploy-server.sh` goes through AWS Systems Manager. Needs `aws login --profile betta` (any region; the script works in ap-northeast-2).
 - Caddy on the box terminates HTTPS (Let's Encrypt for the `sslip.io` name) and proxies to the server on :4000. Provisioning: `server/ec2/setup.sh`.
-- Server env (`/etc/betta.env`, written by the deploy script): `ADMIN_KEY` from `.env.local`, `ALLOWED_ORIGINS` = the Vercel URL.
+- Server env (`/etc/betta.env`, written by the deploy script): `ALLOWED_ORIGINS` = the Vercel URL. No `ADMIN_KEY`: the screen needs no key.
 - Vercel env: `SOCKET_URL` = the EC2 URL.
-- Projection: `https://betta-sigma.vercel.app/screen?key=<ADMIN_KEY>`. Without the key the screen is read-only.
+- Projection: `https://betta-sigma.vercel.app/screen`. No key: any screen can drive the room.
 - Why not Railway: KAIST DNS returns SERVFAIL for `*.up.railway.app`, so phones on campus Wi‑Fi couldn't reach it.
