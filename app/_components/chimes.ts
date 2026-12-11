@@ -11,7 +11,7 @@
 //   notify   a phone's notification, bright and unfiltered, to make the room look down
 //   bloom    the phone's betta becoming its adult: a low swell and a slow rising bell
 //   cardIn   the betta card arriving: a short, sharp "tteu-ro-rong!", three quick high notes up, the last one accented
-//   joined   a new visitor's icon landing in the lobby pool: one bell, like the subtitle's
+//   joined   a new visitor's icon landing in the lobby pool: one low knock, like thud's
 //   release  the grid going and the open tank coming: one low, soft chord that
 //            breathes in and fades (no glass, no rush of water, nothing bright)
 //
@@ -254,9 +254,9 @@ export function release() {
   });
 }
 
-/** A new visitor's icon landing in the lobby pool: one bell, the subtitle's, held a little. */
+/** A new visitor's icon landing in the lobby pool: one low, round "dung", no bell. */
 export function joined() {
-  play(({ bell }, now) => {
-    bell.triggerAttackRelease("C5", 0.9, now, 0.6);
+  play(({ knock }, now) => {
+    knock.triggerAttackRelease("A1", 0.4, now, 0.85);
   });
 }
