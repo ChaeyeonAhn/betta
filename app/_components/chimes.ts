@@ -14,8 +14,6 @@
 //            hiss sweeping down into a low swell and away ("pshhh…")
 //   cardIn   the betta card arriving: a short, sharp "tteu-ro-rong!", three quick high notes up, the last one accented
 //   joined   a new visitor's icon landing in the lobby pool: one muffled letter bell (C4), like the subtitles'
-//   release  the grid going and the open tank coming: one low, soft chord that
-//            breathes in and fades (no glass, no rush of water, nothing bright)
 //
 // Tone is loaded on first use, so it stays out of the server render and the first paint.
 
@@ -35,8 +33,6 @@ type Kit = {
   ping: ToneModule.PolySynth;
   /** Slow-breathing pads for swells and chords. */
   swell: ToneModule.PolySynth;
-  /** A quiet sine pad through the muffle, for release. */
-  hush: ToneModule.PolySynth;
   /** The shared reverb, for one-offs built on the spot (whoosh). */
   room: ToneModule.Reverb;
   /** A bright bell that dies at once, nearly dry, for cardIn. */
@@ -116,11 +112,6 @@ function load() {
       volume: -20,
     }).connect(reverb);
     swell.maxPolyphony = 16;
-    const hush = new Tone.PolySynth(Tone.Synth, {
-      oscillator: { type: "sine" },
-      envelope: { attack: 0.9, decay: 0.5, sustain: 0.5, release: 1.4 },
-      volume: -24,
-    }).connect(muffle);
     // Mostly dry, so it stays short and sharp: a touch of room through the reverb, the rest straight out.
     const dry = new Tone.Gain(0.8).toDestination();
     const chirp = new Tone.PolySynth(Tone.FMSynth, {
@@ -134,7 +125,7 @@ function load() {
     });
     chirp.connect(dry);
     chirp.connect(new Tone.Gain(0.25).connect(reverb));
-    return { Tone, bell, tick, snap, ring, burst, thump, strain, ping, swell, hush, room: reverb, chirp };
+    return { Tone, bell, tick, snap, ring, burst, thump, strain, ping, swell, room: reverb, chirp };
   });
   kit.catch(() => { kit = null; });
   return kit;
@@ -273,17 +264,6 @@ export function cardIn() {
     chirp.triggerAttackRelease("C#6", 0.05, now, 0.55);
     chirp.triggerAttackRelease("E6", 0.05, now + 0.055, 0.65);
     chirp.triggerAttackRelease("A6", 0.14, now + 0.11, 1);
-  });
-}
-
-/**
- * The walls coming down for good (grid → open), as the grid's pressure drone
- * lets go: one low, soft chord that breathes in and fades in about three
- * seconds. Kept calm on purpose: the tank opening is a relief, not a fanfare.
- */
-export function release() {
-  play(({ hush }, now) => {
-    hush.triggerAttackRelease(["D3", "A3", "F#4"], 0.9, now, 0.6);
   });
 }
 
