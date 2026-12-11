@@ -8,10 +8,10 @@
 // is the whole ensemble at its fullest (setGrand): a longer, moving
 // progression, the strings doubled at the octave, the piano in twos more often.
 //
-//   piano    short phrases of two to four notes, about one a second (three
-//            in four seconds in the open tank), stepping up or down the chord
-//            with breaths between, now and then a grace note or two at once,
-//            over a soft low note held under each chord
+//   piano    phrases stepping up or down the chord, about a note a beat but in
+//            uneven rhythm cells (pairs, dotted pairs, quick runs of three,
+//            long notes, rests), now and then a low chord note under them or
+//            two at once, over a soft low note held under each chord
 //   strings  a violin pad (two low notes of the chord, held for the bar) under a
 //            slow line on top that moves every half bar to a near chord note,
 //            never more than a fifth, so it sings without wandering
@@ -109,6 +109,25 @@ const PIANO_LOW = midi("D4");
 const PIANO_HIGH = midi("A5");
 const piano = { at: 3, dir: 1, left: 0 };
 
+/**
+ * The piano's rhythm cells, in beats (a negative one is a rest): one note, a
+ * pair, a dotted pair and its reverse, a quick run of three, a long note, a
+ * rest, a note then a rest. Weighted so single notes and pairs are common and
+ * runs and rests come now and then.
+ */
+const PIANO_CELLS: number[][] = [[1], [0.5, 0.5], [0.75, 0.25], [0.25, 0.75], [1 / 3, 1 / 3, 1 / 3], [0.25, 0.25, 0.5], [2], [-1], [0.5, -0.5], [1.5, 0.5]];
+const PIANO_CELL_WEIGHTS = [5, 3, 2, 1, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5];
+
+/** An index into `weights`, picked in proportion. */
+function pickWeighted(weights: number[]) {
+  let r = Math.random() * weights.reduce((sum, w) => sum + w, 0);
+  for (let i = 0; i < weights.length; i++) {
+    r -= weights[i];
+    if (r < 0) return i;
+  }
+  return weights.length - 1;
+}
+
 /** The chord's notes (and their octave up) within the piano's range, low to high. */
 function pianoKeys(chord: Chord) {
   return [...new Set([...chord.notes, ...chord.notes.map((note) => octave(note, 1))])]
@@ -125,36 +144,49 @@ const INSTRUMENTS: Record<Voice, Instrument> = {
     play(sampler, chord, _bar, at) {
       // The chord's low note, soft, held under the whole bar and a little past it.
       sampler.triggerAttackRelease(chord.bass, BAR * 1.2, at, 0.3);
-      // About a note a second, in phrases: each walks the chord a key (sometimes two) at a time
-      // one way, its last note held a little longer; a breath between phrases now and then.
+      // About a note a beat (a second; 0.75 s in the open tank), but never evenly: each beat (or
+      // two) is filled with a rhythm cell (one note, a pair, a dotted pair, a quick run of three,
+      // a long note, a rest), so it goes "dung, du-du-dung, dung… du-dung dung". The notes walk the
+      // chord in phrases, a key (sometimes two) at a time one way; a phrase's last note rings longer.
       const keys = pianoKeys(chord);
-      const slots = grand ? 16 : 12;
-      const step = BAR / slots;
-      for (let slot = 0; slot < slots; slot++) {
-        if (piano.left <= 0) {
-          const ratio = piano.at / (keys.length - 1);
-          piano.dir = ratio > 0.7 ? -1 : ratio < 0.3 ? 1 : Math.random() < 0.5 ? -1 : 1;
-          piano.left = 2 + Math.floor(Math.random() * 3);
-          if (slot > 0 && Math.random() < 0.4) continue;
-        } else if (Math.random() < 0.08) continue;
-        let next = piano.at + piano.dir * (Math.random() < 0.8 ? 1 : 2);
-        if (next < 0 || next >= keys.length) {
-          piano.dir *= -1;
-          next = piano.at + piano.dir;
-        }
-        piano.at = Math.max(0, Math.min(keys.length - 1, next));
-        piano.left--;
-        const note = keys[piano.at];
-        const ends = piano.left === 0;
-        const when = at + slot * step + (Math.random() - 0.5) * 0.12;
-        const velocity = 0.35 + Math.random() * 0.25 + (ends ? 0.06 : 0);
-        sampler.triggerAttackRelease(note, ends ? step * 2.2 : Math.min(1.5, step * 1.6), when, velocity);
-        // A grace note from the key before, just ahead of it.
-        const before = keys[piano.at - piano.dir];
-        if (before && Math.random() < 0.08) sampler.triggerAttackRelease(before, 0.2, when - 0.15, velocity * 0.6);
-        // Two at once: the key two below with it.
-        const under = keys[piano.at - 2];
-        if (under && Math.random() < (grand ? 0.3 : 0.12)) sampler.triggerAttackRelease(under, step * 1.4, when + 0.03, velocity * 0.7);
+      const beat = grand ? 0.75 : 1;
+      const beats = BAR / beat;
+      let t = 0;
+      while (t < beats - 0.01) {
+        let cell = PIANO_CELLS[pickWeighted(PIANO_CELL_WEIGHTS)];
+        const length = cell.reduce((sum, d) => sum + Math.abs(d), 0);
+        if (t + length > beats + 0.01) cell = [beats - t];
+        // Now and then a low note under the cell's first, from the chord's bottom.
+        const low = Math.random() < (grand ? 0.3 : 0.2) ? chord.notes[Math.random() < 0.5 ? 0 : 1] : null;
+        cell.forEach((d, i) => {
+          const start = t;
+          t += Math.abs(d);
+          if (d < 0) return;
+          if (piano.left <= 0) {
+            const ratio = piano.at / (keys.length - 1);
+            piano.dir = ratio > 0.7 ? -1 : ratio < 0.3 ? 1 : Math.random() < 0.5 ? -1 : 1;
+            piano.left = 2 + Math.floor(Math.random() * 4);
+          }
+          let next = piano.at + piano.dir * (Math.random() < 0.8 ? 1 : 2);
+          if (next < 0 || next >= keys.length) {
+            piano.dir *= -1;
+            next = piano.at + piano.dir;
+          }
+          piano.at = Math.max(0, Math.min(keys.length - 1, next));
+          piano.left--;
+          const note = keys[piano.at];
+          const ends = piano.left === 0;
+          // Quick notes a little early or late, but less than a long one.
+          const when = at + start * beat + (Math.random() - 0.5) * Math.min(0.1, d * beat * 0.2);
+          // The cell's first note leans in; quick ones are lighter.
+          const velocity = 0.32 + Math.random() * 0.2 + (i === 0 ? 0.1 : 0) + (ends ? 0.05 : 0) - (d < 0.5 ? 0.06 : 0);
+          const ring = ends ? Math.max(2, d * beat * 2.2) : Math.min(1.6, Math.max(0.35, d * beat * 1.8));
+          sampler.triggerAttackRelease(note, ring, when, velocity);
+          if (i === 0 && low) sampler.triggerAttackRelease(low, Math.max(1.2, length * beat * 1.4), when + 0.02, 0.3 + Math.random() * 0.12);
+          // Two at once now and then, on a longer note: the key two below with it.
+          const under = keys[piano.at - 2];
+          if (under && d >= 1 && Math.random() < (grand ? 0.3 : 0.15)) sampler.triggerAttackRelease(under, ring, when + 0.03, velocity * 0.7);
+        });
       }
     },
   },
