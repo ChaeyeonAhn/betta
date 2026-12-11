@@ -212,7 +212,8 @@ export function Screen({ room, adminKey, socketUrl }: Props) {
         )}
       </div>
 
-      <ProjectionControls frame={frame} online={online} total={players.length} />
+      <ProjectionControls frame={frame} online={online} total={players.length}
+        feedExit={state?.feedExit ?? null} onFeedExit={(value) => socket.current?.emit("admin", { cmd: "feedExit", value })} />
     </main>
   );
 }

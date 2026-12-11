@@ -119,6 +119,18 @@
   white-space: nowrap;
 }
 
+.panelActions button[aria-pressed="true"] {
+  background: #fff;
+  color: #000;
+}
+
+.panelRow {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 10px;
+}
+
 .panelNote {
   margin: 0;
   opacity: 0.6;

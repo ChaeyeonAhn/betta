@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BANNER_MS, NOTICES, feedPage, noticeSchedule, personalize, type CardAction, type Notice } from "@/lib/feed";
-import { FEED_MS, WAKE_TEXT, type ClientToServer, type FeedEvent } from "@/lib/protocol";
+import { FEED_MS, WAKE_TEXT, type ClientToServer, type FeedEvent, type FeedExit } from "@/lib/protocol";
+import { WaterBackdrop } from "@/app/_components/PaintedWater";
 import { notify, preloadChimes } from "@/app/_components/chimes";
 import { loadSound, playSound } from "@/app/_components/sound";
 import { useLoop } from "@/app/_components/useLoop";
@@ -13,6 +14,7 @@ import { FeedPhoto, PostView, type FeedPost, type Log } from "./feed/PostView";
 import { Stories, TopBar } from "./feed/InstaChrome";
 import { PushBanner } from "./feed/PushBanner";
 import { StoryViewer } from "./feed/StoryViewer";
+import { CUBE_EXIT_MS, CubeExit } from "./CubeExit";
 
 type Banner = { notice: Notice; key: string; at: number };
 type Send = ClientToServer["feed"];
@@ -63,7 +65,20 @@ function readEvents(storageKey: string, roundId: string): FeedEvent[] {
   return [];
 }
 
-export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, diveFrom = 0, clockOffset, done, connected }: {
+/** "you're all caught up!" stands alone this long before the feed leaves for the water. */
+const EXIT_LEAD_MS = 1500;
+/** The flip (CSS, FakeFeed.module.css flipBack) takes this long. */
+const FLIP_MS = 2400;
+const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/**
+ * The way out once the feed is over: "caught" (the box alone), "leaving" (the
+ * room's FeedExit: flip or cube, with the water behind), then "gone" (only the
+ * water, until the phone hands over to its cell).
+ */
+type ExitPhase = "none" | "caught" | "leaving" | "gone";
+
+export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, diveFrom = 0, feedExit = "flip", clockOffset, done, connected }: {
   send: Send;
   roundId: string;
   storageKey: string;
@@ -72,6 +87,8 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
   called?: boolean;
   /** Local epoch ms the projection's dive began, for "diving…" while the phone waits to ring. */
   diveFrom?: number;
+  /** How the feed gives way to the water once it is over (the room's setting). */
+  feedExit?: FeedExit;
   clockOffset: number;
   done: boolean;
   connected: boolean;
@@ -114,6 +131,28 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
     const timer = setTimeout(() => setStartRequested(true), MODAL_HOLD_MS);
     return () => clearTimeout(timer);
   }, [named, startRequested]);
+  // Over: the box, then the way out, then the water. A phone reloaded after its feed goes straight to the water.
+  const [exit, setExit] = useState<ExitPhase>(() => (done ? "gone" : "none"));
+  const [leftAt, setLeftAt] = useState(0);
+  const [caughtBox, setCaughtBox] = useState<DOMRect | null>(null);
+  useEffect(() => {
+    if (!(over || done) || exit !== "none") return;
+    setExit("caught");
+  }, [over, done, exit]);
+  useEffect(() => {
+    if (exit === "caught") {
+      const timer = setTimeout(() => {
+        setCaughtBox(document.querySelector("[data-kind='caught'] > div")?.getBoundingClientRect() ?? null);
+        setLeftAt(performance.now());
+        setExit("leaving");
+      }, EXIT_LEAD_MS);
+      return () => clearTimeout(timer);
+    }
+    if (exit === "leaving") {
+      const timer = setTimeout(() => setExit("gone"), reducedMotion() ? 900 : feedExit === "cube" ? CUBE_EXIT_MS : FLIP_MS);
+      return () => clearTimeout(timer);
+    }
+  }, [exit, feedExit]);
   const intro = startedAt === null && !done && !startRequested;
   const active = deadline !== null && !done && !over;
   const serverTime = useCallback(() => Date.now() + clockOffset, [clockOffset]);
@@ -292,7 +331,10 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
   const cardContent = active && card ? personalize(card.notice, ownName).card : undefined;
 
   return (
-    <div className={styles.root}>
+    <div className={styles.root} data-exit={reducedMotion() ? "fade" : feedExit} data-phase={exit}>
+      {/* Behind the app from the moment it is over: the water it leaves for. */}
+      {exit !== "none" && <div className={styles.water}><WaterBackdrop /></div>}
+      <div className={styles.screen}>
       <section
         className={styles.app}
         inert={!active}
@@ -386,6 +428,8 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
       )}
       {/* The moment the 45 seconds are up (before the server has even heard), until the phone goes dark. */}
       {(over || done) && <WakeModal kind="caught" />}
+      </div>
+      {feedExit === "cube" && exit === "leaving" && caughtBox && !reducedMotion() && <CubeExit from={leftAt} box={caughtBox} />}
     </div>
   );
 }

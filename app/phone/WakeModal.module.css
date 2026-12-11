@@ -19,8 +19,7 @@
   animation: none;
 }
 
-/* The phone goes dark (with "diving…" while the projection dives). */
-.root[data-kind="dark"],
+/* Black, with "diving…", while the projection dives. */
 .root[data-kind="diving"] {
   background: #000;
   backdrop-filter: none;

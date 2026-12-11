@@ -1,7 +1,8 @@
 "use client";
 
 // The projection's setup panel: P opens it in the middle of the window and P
-// closes it. Size, position, brightness and volume, plus the player count.
+// closes it. Size, position, brightness and volume, plus the player count, and
+// the room's way out of the feed on every phone (flip or cube, kept by the server).
 //
 // It keeps its own state and writes the frame's CSS variables straight onto
 // the frame element, so dragging a slider re-renders only this panel, never
@@ -11,6 +12,7 @@
 
 import { useEffect, useState, type RefObject } from "react";
 import { setMasterVolume } from "@/app/_components/sound";
+import { FEED_EXITS, type FeedExit } from "@/lib/protocol";
 import { STAGE_H, STAGE_W } from "./scenes/gridLayout";
 import styles from "./screen.module.css";
 
@@ -51,7 +53,14 @@ function apply(frame: HTMLElement, setup: Setup) {
   frame.style.setProperty("--frame-filter", setup.brightness === 100 ? "none" : `brightness(${setup.brightness / 100})`);
 }
 
-export function ProjectionControls({ frame, online, total }: { frame: RefObject<HTMLDivElement | null>; online: number; total: number }) {
+export function ProjectionControls({ frame, online, total, feedExit, onFeedExit }: {
+  frame: RefObject<HTMLDivElement | null>;
+  online: number;
+  total: number;
+  /** The server's setting (null before it has said). */
+  feedExit: FeedExit | null;
+  onFeedExit: (value: FeedExit) => void;
+}) {
   const [setup, setSetup] = useState<Setup | null>(null);
   const [open, setOpen] = useState(false);
 
@@ -107,6 +116,14 @@ export function ProjectionControls({ frame, online, total }: { frame: RefObject<
           const fit = Math.floor(100 * Math.min(window.innerWidth / STAGE_W, window.innerHeight / STAGE_H));
           change({ scaleX: fit, scaleY: fit, offsetX: 0, offsetY: 0 });
         }}>Fit to window</button>
+      </div>
+      <div className={styles.panelRow}>
+        <span>Feed exit</span>
+        <div className={styles.panelActions}>
+          {FEED_EXITS.map((value) => (
+            <button key={value} type="button" aria-pressed={feedExit === value} onClick={() => onFeedExit(value)}>{value}</button>
+          ))}
+        </div>
       </div>
       <p className={styles.panelNote}>P closes · X drops disconnected phones</p>
     </div>

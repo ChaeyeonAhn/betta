@@ -1,8 +1,7 @@
 "use client";
 
-// The phone stepping aside for the projection, in words or in black.
+// The phone stepping aside for the projection, in words.
 //   caught    as the feed ends: "you're all caught up!", a modal that can't be closed
-//   dark      then black, while the projection gets ready to show the betta
 //   diving    black with "diving…" typed in its box, while the projection dives (before the phone rings)
 //   surf      after the name: "surf through the app!" (taps don't close it; it goes by itself)
 // Words only explain; an action's icon comes when it is due (Cell's hint).
@@ -15,16 +14,16 @@ import styles from "./WakeModal.module.css";
 export const MODAL_HOLD_MS = 5000;
 
 export function WakeModal({ kind, onTap, from = 0, instant = false }: {
-  kind: "caught" | "dark" | "diving" | "surf";
-  /** Shown at once, with no fade in (the black before the phone rings, so nothing under it shows through). */
+  kind: "caught" | "diving" | "surf";
+  /** Shown at once, with no fade in ("diving…" before the phone rings, so nothing under it shows through). */
   instant?: boolean;
   onTap?: () => void;
   /** diving: local epoch ms the line began, for its typing. */
   from?: number;
 }) {
-  const label = kind === "dark" ? undefined : WAKE_TEXT[kind];
+  const label = WAKE_TEXT[kind];
   return (
-    <div className={styles.root} data-kind={kind} data-instant={instant} role="dialog" aria-modal aria-label={label ?? "wait"} onPointerUp={onTap}>
+    <div className={styles.root} data-kind={kind} data-instant={instant} role="dialog" aria-modal aria-label={label} onPointerUp={onTap}>
       {kind === "caught" && (
         <div className={styles.card}>
           {/* A ring with a tick, as feeds end. */}

@@ -209,3 +209,71 @@
   outline: 1px solid #fff;
   outline-offset: 3px;
 }
+
+/* The way out once the feed is over (FakeFeed's exit phase). The water waits
+   behind the app; the app (and its "caught up" box) leaves by the room's FeedExit. */
+.water {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  background: var(--water-paper);
+}
+
+.screen {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 100%;
+}
+
+.root[data-phase="gone"] .screen {
+  display: none;
+}
+
+/* flip: the whole phone screen tips over backwards on its bottom edge. */
+.root[data-exit="flip"][data-phase="leaving"] .screen {
+  animation: flipBack 2400ms cubic-bezier(0.5, 0, 0.75, 0.35) forwards;
+}
+
+@keyframes flipBack {
+  from { transform: perspective(1100px) rotateX(0deg); filter: brightness(1); }
+  to { transform: perspective(1100px) rotateX(90deg); filter: brightness(0.3); }
+}
+
+/* cube: the box's words go at once, its outline becomes the cube (CubeExit),
+   and the feed fades into the water as the phone moves in. */
+.root[data-exit="cube"][data-phase="leaving"] .screen {
+  animation: fadeOut 2000ms ease-in 300ms forwards;
+}
+
+.root[data-exit="cube"][data-phase="leaving"] .screen [data-kind="caught"] > div {
+  opacity: 0;
+  transition: opacity 250ms ease-out;
+}
+
+.root[data-exit="fade"][data-phase="leaving"] .screen {
+  animation: fadeOut 900ms ease-out forwards;
+}
+
+@keyframes fadeOut {
+  to { opacity: 0; }
+}
+
+.cubeExit {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.cubeExit line {
+  stroke: #fff;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.cubeExit line[data-back="true"] {
+  stroke-opacity: 0.6;
+}

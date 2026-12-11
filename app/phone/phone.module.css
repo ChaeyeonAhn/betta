@@ -28,3 +28,19 @@
   margin-inline: auto;
   line-height: 1.7;
 }
+
+/* After the feed: the water it left for, over the cell until the betta shows (Phone.tsx). */
+.waterVeil {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  isolation: isolate;
+  background: var(--water-paper);
+  transition-property: opacity;
+  transition-timing-function: ease-out;
+  pointer-events: none;
+}
+
+.waterVeil[data-gone="true"] {
+  opacity: 0;
+}
