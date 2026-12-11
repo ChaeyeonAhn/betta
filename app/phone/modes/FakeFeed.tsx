@@ -126,7 +126,6 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
   }, [named, startRequested]);
   // Over: the box, then the way out, then the water. A phone reloaded after its feed goes straight to the water.
   const [exit, setExit] = useState<ExitPhase>(() => (done ? "gone" : "none"));
-  const [leftAt, setLeftAt] = useState(0);
   const [caughtBox, setCaughtBox] = useState<DOMRect | null>(null);
   useEffect(() => {
     if (!(over || done) || exit !== "none") return;
@@ -136,16 +135,16 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
     if (exit === "caught") {
       const timer = setTimeout(() => {
         setCaughtBox(document.querySelector("[data-kind='caught'] > div")?.getBoundingClientRect() ?? null);
-        setLeftAt(performance.now());
         setExit("leaving");
       }, EXIT_LEAD_MS);
       return () => clearTimeout(timer);
     }
-    if (exit === "leaving") {
+    // The cube says when it is done (CubeExit onDone); without it (reduced motion, or no box), a plain fade.
+    if (exit === "leaving" && (reducedMotion() || !caughtBox)) {
       const timer = setTimeout(() => setExit("gone"), reducedMotion() ? 900 : CUBE_EXIT_MS);
       return () => clearTimeout(timer);
     }
-  }, [exit]);
+  }, [exit, caughtBox]);
   const intro = startedAt === null && !done && !startRequested;
   const active = deadline !== null && !done && !over;
   const serverTime = useCallback(() => Date.now() + clockOffset, [clockOffset]);
@@ -411,7 +410,7 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
       {/* The moment the 45 seconds are up (before the server has even heard), until the phone goes dark. */}
       {(over || done) && <WakeModal kind="caught" />}
       </div>
-      {(exit === "leaving" || exit === "gone") && caughtBox && !reducedMotion() && <CubeExit from={leftAt} box={caughtBox} />}
+      {(exit === "leaving" || exit === "gone") && caughtBox && !reducedMotion() && <CubeExit box={caughtBox} onDone={() => setExit((phase) => (phase === "leaving" ? "gone" : phase))} />}
     </div>
   );
 }

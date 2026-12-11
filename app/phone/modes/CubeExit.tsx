@@ -17,6 +17,12 @@ import styles from "./FakeFeed.module.css";
 
 /** The whole move (ms): squaring up, then the depth opening (overlapping a little). */
 export const CUBE_EXIT_MS = 2100;
+/**
+ * One frame moves it on by at most this much (ms): the phone can stall as the
+ * cell under the feed starts to show, and the move should wait for it rather
+ * than jump to its end.
+ */
+const MAX_STEP_MS = 34;
 const SQUARE_END = 0.5;
 const DEPTH_START = 0.35;
 
@@ -30,8 +36,11 @@ function faceSide(distance: number) {
   return window.innerHeight / (2 * Math.tan((OUTSIDE_FOV / 2) * Math.PI / 180) * distance);
 }
 
-export function CubeExit({ from, box }: { from: number; box: Rect }) {
+/** `onDone`: once the move has played to its end (in frames shown, not wall time). */
+export function CubeExit({ box, onDone }: { box: Rect; onDone: () => void }) {
   const lines = useRef<(SVGLineElement | null)[]>([]);
+  const done = useRef(onDone);
+  done.current = onDone;
 
   useEffect(() => {
     const cx = window.innerWidth / 2;
@@ -42,8 +51,12 @@ export function CubeExit({ from, box }: { from: number; box: Rect }) {
     const bx = box.x + box.width / 2;
     const by = box.y + box.height / 2;
     let raf = 0;
-    const frame = () => {
-      const t = clamp01((performance.now() - from) / CUBE_EXIT_MS);
+    let played = 0;
+    let last: number | null = null;
+    const frame = (now: number) => {
+      played += last === null ? 0 : Math.min(MAX_STEP_MS, now - last);
+      last = now;
+      const t = clamp01(played / CUBE_EXIT_MS);
       const square = smooth(clamp01(t / SQUARE_END));
       const depth = smooth(clamp01((t - DEPTH_START) / (1 - DEPTH_START)));
       // Back face: from the box, to a square in the middle.
@@ -69,10 +82,11 @@ export function CubeExit({ from, box }: { from: number; box: Rect }) {
         line.setAttribute("y2", String(y + b[1]));
       });
       if (t < 1) raf = requestAnimationFrame(frame);
+      else done.current();
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [from, box]);
+  }, [box]);
 
   return (
     <svg className={styles.cubeExit} aria-hidden>
