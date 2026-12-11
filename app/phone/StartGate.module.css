@@ -5,7 +5,8 @@
   place-content: center;
   justify-items: center;
   gap: 14px;
-  background: #000;
+  isolation: isolate;
+  background: var(--water-paper);
   cursor: pointer;
   touch-action: manipulation;
   user-select: none;
@@ -25,4 +26,11 @@
   background: #000;
   color: #fff;
   font: 400 calc(14px * var(--type, 1)) / 1.35 var(--font-mono);
+}
+
+/* What to do when iOS asks: a step apart, a little smaller, centred. */
+.note {
+  margin-top: 10px;
+  font-size: calc(12px * var(--type, 1));
+  text-align: center;
 }
