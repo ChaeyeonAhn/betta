@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useBetta } from "@/hooks/useBetta";
 import { creak, release } from "@/app/_components/chimes";
-import { preloadEnsemble, setLevels, startEnsemble, stopEnsemble, VOICES, type Voice } from "@/app/_components/ensemble";
+import { preloadEnsemble, setGrand, setLevels, startEnsemble, stopEnsemble, VOICES, type Voice } from "@/app/_components/ensemble";
 import type { AdminCommand, Hello, Look, Reaction, SessionState } from "@/lib/protocol";
 import { ProjectionControls } from "./ProjectionControls";
 import { Landing } from "./Landing";
@@ -30,6 +30,13 @@ const MUSIC: Record<"zoom" | "break" | "open", Partial<Record<Voice, number>>> =
   break: { piano: 0, strings: 0 },
   open: { piano: 0, strings: 0, harp: 6000, bass: 12000 },
 };
+/**
+ * The open tank swells: each instrument comes in at OPEN_START of its level,
+ * and once all are in (OPEN_SWELL_AFTER ms) the whole of it grows to full over OPEN_SWELL_S.
+ */
+const OPEN_START = 0.6;
+const OPEN_SWELL_AFTER = 16_000;
+const OPEN_SWELL_S = 40;
 const MAX_REACTIONS = 240;
 /** A phone turning this many degrees between two samples makes its cell creak; one creak at a time in the room. */
 const CREAK_DEG = 12;
@@ -87,7 +94,8 @@ export function Screen({ room, adminKey, socketUrl }: Props) {
   // The music is the room's, not the phones'. Silent through the feed; the piano comes in as
   // the camera pulls back over the filling grid (born, from fillAt); all of it fades out as each
   // phone swims into its own cell and looks around; the piano and strings come back as the
-  // glass breaks (escape, go); and for the open tank harp and bass join them. A reset stops it.
+  // glass breaks (escape, go); and for the open tank harp and bass join them, on the open tank's
+  // own progression (setGrand), the whole swelling slowly to full. A reset stops it.
   const musicRunning = !!state && state.stage !== "lobby" && state.stage !== "input";
   const beat = state?.stage === "grid" ? state.wake?.beat : undefined;
   const scene = state?.stage === "born" && state.fillAt !== null ? "zoom"
@@ -101,10 +109,16 @@ export function Screen({ room, adminKey, socketUrl }: Props) {
   }, [musicRunning]);
   useEffect(() => {
     const playing = scene ? MUSIC[scene] : {};
+    const open = scene === "open";
+    setGrand(open);
     const out = Object.fromEntries(VOICES.filter((voice) => !(voice in playing)).map((voice) => [voice, 0]));
     setLevels(out, MUSIC_FADE_OUT_S);
     const timers = Object.entries(playing).map(([voice, after]) =>
-      setTimeout(() => setLevels({ [voice]: 1 }, MUSIC_FADE_IN_S), after));
+      setTimeout(() => setLevels({ [voice]: open ? OPEN_START : 1 }, MUSIC_FADE_IN_S), after));
+    if (open) {
+      timers.push(setTimeout(() => setLevels(Object.fromEntries(Object.keys(playing).map((voice) => [voice, 1])), OPEN_SWELL_S),
+        OPEN_SWELL_AFTER));
+    }
     return () => timers.forEach(clearTimeout);
   }, [scene]);
 

@@ -4,11 +4,15 @@
 // (Dmaj9, Bm7, Gmaj7, Asus2, a bar each), on one clock, so they always agree.
 // The screen fades each in and out by scene (Screen.tsx), so the room's music
 // grows as the work goes on: the piano over the grid's pull back; strings join
-// as the glass breaks; harp and a soft bass come in for the open tank.
+// as the glass breaks; harp and a soft bass come in for the open tank, which
+// is the whole ensemble at its fullest (setGrand): a longer, moving
+// progression, the strings doubled at the octave, the piano in twos more often.
 //
 //   piano    slow single notes, one about every three seconds, ringing into
 //            each other, over a soft low note held under each chord
-//   strings  a violin pad: three notes of the chord, swelling in slowly and held for the bar
+//   strings  a violin pad (two low notes of the chord, held for the bar) under a
+//            slow line on top that moves every half bar to a near chord note,
+//            never more than a fifth, so it sings without wandering
 //   harp     a light arpeggio up and down the chord, with rests
 //   bass     the chord's low note an octave down, long, on the bar's first beat
 //
@@ -38,6 +42,17 @@ const CHORDS: Chord[] = [
   { bass: "G2", notes: ["D3", "G3", "B3", "D4", "F#4", "B4"] }, // Gmaj7
   { bass: "A2", notes: ["E3", "A3", "B3", "E4", "A4", "C#5"] }, // Asus2
 ];
+/** The open tank's progression: the bass stepping down, then home by way of the IV and V. */
+const GRAND: Chord[] = [
+  { bass: "D3", notes: ["A3", "D4", "E4", "F#4", "A4", "C#5"] }, // Dmaj9
+  { bass: "C#3", notes: ["E3", "A3", "C#4", "E4", "A4", "B4"] }, // Aadd9/C#
+  { bass: "B2", notes: ["F#3", "B3", "D4", "F#4", "A4", "D5"] }, // Bm7
+  { bass: "F#2", notes: ["A3", "D4", "F#4", "A4", "D5", "E5"] }, // Dadd9/F#
+  { bass: "G2", notes: ["D3", "G3", "B3", "D4", "F#4", "B4"] }, // Gmaj7
+  { bass: "E2", notes: ["G3", "B3", "D4", "E4", "G4", "B4"] }, // Em7
+  { bass: "G2", notes: ["D3", "G3", "B3", "E4", "A4", "B4"] }, // G6/9
+  { bass: "A2", notes: ["E3", "A3", "C#4", "E4", "A4", "C#5"] }, // A
+];
 
 export type Voice = "piano" | "strings" | "harp" | "bass";
 export const VOICES: readonly Voice[] = ["piano", "strings", "harp", "bass"];
@@ -45,6 +60,35 @@ export type Levels = Partial<Record<Voice, number>>;
 
 /** "F#4" → "F#3" (octaves down). */
 const octave = (note: string, by: number) => note.replace(/(-?\d+)$/, (n) => String(Number(n) + by));
+const STEPS: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+/** "F#4" → 66. */
+function midi(note: string) {
+  const [, letter, accidental, number] = note.match(/^([A-G])(#|b)?(-?\d+)$/)!;
+  return 12 * (Number(number) + 1) + STEPS[letter] + (accidental === "#" ? 1 : accidental === "b" ? -1 : 0);
+}
+
+/** The strings' top line: where it sits (MIDI) and how far it may go. */
+const LINE_LOW = midi("D4");
+const LINE_HIGH = midi("D5");
+const LINE_LEAP = 7;
+let lineNote = midi("F#4");
+
+/** Next note of the strings' line over `chord`: a chord note near the last, one or two places away, within a fifth. */
+function nextLineNote(chord: Chord) {
+  const tones = [...new Set([...chord.notes, ...chord.notes.map((note) => octave(note, 1))])]
+    .filter((note) => midi(note) >= LINE_LOW && midi(note) <= LINE_HIGH)
+    .sort((a, b) => midi(a) - midi(b));
+  const near = tones.filter((note) => Math.abs(midi(note) - lineNote) <= LINE_LEAP && midi(note) !== lineNote);
+  const pool = near.length ? near : tones;
+  // Mostly the nearest ones: a step, sometimes two.
+  pool.sort((a, b) => Math.abs(midi(a) - lineNote) - Math.abs(midi(b) - lineNote));
+  const pick = pool[Math.min(pool.length - 1, Math.random() < 0.65 ? 0 : 1)];
+  lineNote = midi(pick);
+  return pick;
+}
+
+/** The open tank: the whole ensemble at its fullest (the strings doubled, the piano in twos more often). */
+let grand = false;
 const urls = (names: string[]) => Object.fromEntries(names.map((name) => [name.replace("s", "#"), `${name}.mp3`]));
 
 type Instrument = {
@@ -78,7 +122,7 @@ const INSTRUMENTS: Record<Voice, Instrument> = {
         lastNote = pick;
         const when = at + step * STEP + (Math.random() - 0.5) * 0.25;
         sampler.triggerAttackRelease(upper[pick], STEP * 2.4, when, 0.42 + Math.random() * 0.18);
-        if (Math.random() < 0.22) sampler.triggerAttackRelease(chord.notes[pick], STEP * 2, when + 0.05, 0.3 + Math.random() * 0.1);
+        if (Math.random() < (grand ? 0.45 : 0.22)) sampler.triggerAttackRelease(chord.notes[pick], STEP * 2, when + 0.05, 0.3 + Math.random() * 0.1);
       }
     },
   },
@@ -90,9 +134,21 @@ const INSTRUMENTS: Record<Voice, Instrument> = {
     release: 4,
     lowpass: 2400,
     play(sampler, chord, _bar, at) {
-      // Three notes of the chord, all at or above the violin's G3, swelling in and held for the bar.
-      for (const note of [chord.notes[1], chord.notes[2], chord.notes[4]]) {
-        sampler.triggerAttackRelease(note, BAR * 1.05, at + Math.random() * 0.3, 0.32);
+      // The pad: two low notes of the chord (at or above the violin's G3), held for the bar.
+      const pad = [chord.notes[1], chord.notes[2]].map((note) => (midi(note) < midi("G3") ? octave(note, 1) : note));
+      for (const note of pad) {
+        sampler.attack = 2.6;
+        sampler.triggerAttackRelease(note, BAR * 1.05, at + Math.random() * 0.3, 0.24);
+      }
+      // The line on top: a new note each half bar, each swelling a little differently.
+      for (let half = 0; half < 2; half++) {
+        const note = nextLineNote(chord);
+        const when = at + half * (BAR / 2) + Math.random() * 0.4;
+        const velocity = 0.28 + Math.random() * 0.12;
+        sampler.attack = 1.2 + Math.random() * 1.4;
+        sampler.triggerAttackRelease(note, BAR * 0.6, when, velocity);
+        // In the open tank, the line doubled an octave down: fuller, not louder.
+        if (grand) sampler.triggerAttackRelease(octave(note, -1), BAR * 0.6, when + 0.08, velocity * 0.8);
       }
     },
   },
@@ -199,6 +255,14 @@ export function setLevels(levels: Levels, seconds: number) {
 
 let playing: ReturnType<typeof setInterval> | null = null;
 
+/** The open tank's music (true) or the rest's: the next bar starts the matching progression from its top. */
+let restart = false;
+export function setGrand(on: boolean) {
+  if (on === grand) return;
+  grand = on;
+  restart = true;
+}
+
 /** Starts the music (once; again only after stopEnsemble); it plays on until stopEnsemble. */
 export function startEnsemble() {
   if (playing) return;
@@ -218,7 +282,12 @@ export function startEnsemble() {
       const now = ctx.currentTime;
       if (nextAt === null || nextAt < now) nextAt = now + 0.3;
       while (nextAt < now + AHEAD) {
-        const chord = CHORDS[bar % CHORDS.length];
+        if (restart) {
+          bar = 0;
+          restart = false;
+        }
+        const chords = grand ? GRAND : CHORDS;
+        const chord = chords[bar % chords.length];
         for (const voice of VOICES) {
           const at = nextAt;
           const which = bar;
