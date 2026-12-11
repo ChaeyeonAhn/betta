@@ -53,11 +53,6 @@
   transform: translateY(3px);
 }
 
-.topIcons {
-  display: flex;
-  gap: 6px;
-}
-
 /* Stories */
 
 .stories {
@@ -288,28 +283,6 @@
 }
 
 /* A moment of "Shared" after the top bar's + */
-.toast {
-  position: absolute;
-  left: 50%;
-  bottom: calc(14px + env(safe-area-inset-bottom));
-  z-index: 2;
-  padding: 10px 16px;
-  border-radius: 10px;
-  background: #262626;
-  color: var(--ink);
-  font-size: calc(14px * var(--type, 1));
-  white-space: nowrap;
-  transform: translateX(-50%);
-  pointer-events: none;
-  animation: toast 1600ms ease-out forwards;
-}
-
-@keyframes toast {
-  0% { opacity: 0; transform: translate(-50%, 8px); }
-  12%, 80% { opacity: 1; transform: translate(-50%, 0); }
-  100% { opacity: 0; transform: translate(-50%, 0); }
-}
-
 /* Push notifications, as the phone shows them over any app */
 
 .pushes {

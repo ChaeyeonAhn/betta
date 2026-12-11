@@ -8,8 +8,7 @@
 // for laughs (HATE_POSTS), in the rhythm of feedPage. Comments under almost
 // everything are casually mean, in ordinary people's handles; and the notices,
 // read in order, slide from ordinary news to numbers that measure you against
-// everyone else, then to being mocked and outdone. Posting your own (+) brings
-// comments of the same kind (HATE_REPLIES).
+// everyone else, then to being mocked and outdone.
 //
 // Photos are /feed-photos/{id}.webp (900×675); the ones not made yet show a
 // placeholder with their description (PostView's FeedPhoto). What each should
@@ -218,18 +217,6 @@ export const NOTICES: Notice[] = [
   { id: "n51", tag: "self", text: "{name}, this is your worst post this year" },
   { id: "n52", tag: "self", text: "nobody has reacted to your post in 6 hours" },
 ];
-
-/**
- * Once the visitor posts their own (+), these come in as notices a few
- * seconds apart (FakeFeed): comments on what they just shared.
- */
-export const HATE_REPLIES: Notice[] = [
-  { id: "r1", tag: "self", text: "@jess.lim commented: why'd you post this 😭", card: { title: "@jess.lim", body: "why'd you post this 😭", actions: ["reply"] } },
-  { id: "r2", tag: "self", text: "@marcus.j commented: is this supposed to be cute", card: { title: "@marcus.j", body: "is this supposed to be cute", actions: ["reply"] } },
-  { id: "r3", tag: "self", text: "@danny_park commented: delete this lol", card: { title: "@danny_park", body: "delete this lol", actions: ["reply"] } },
-];
-/** The first comment on the visitor's post comes this long after it, and each next one as long again. */
-export const HATE_REPLY_GAP_MS = 3000;
 
 /** A notice with the visitor's name in it ("you" if they left it empty). */
 export function personalize(notice: Notice, name: string): Notice {

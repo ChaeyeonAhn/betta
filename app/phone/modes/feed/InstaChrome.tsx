@@ -2,13 +2,12 @@
 
 // The photo app's frame around the feed (Bettagram, in the manner of a real
 // one, dark mode): the top bar with its wordmark, the stories row, and the
-// round faces they use. No tab bar, no ♡ or messages: only what does something
-// is drawn. The top bar's + is the post (it counts).
+// round faces they use. No tab bar, no ♡, messages or +: the top bar is the
+// wordmark alone.
 
 import Image from "next/image";
 import { Grand_Hotel } from "next/font/google";
 import { AUTHORS, authorPhoto } from "./fakeCounts";
-import { PlusSquareIcon } from "./icons";
 import styles from "./Insta.module.css";
 
 const wordmark = Grand_Hotel({ weight: "400", subsets: ["latin"] });
@@ -30,15 +29,10 @@ export function OwnAvatar({ name, size }: { name: string; size: number }) {
   );
 }
 
-export function TopBar({ onPost }: { onPost: () => void }) {
+export function TopBar() {
   return (
     <header className={styles.topBar}>
       <span className={`${styles.wordmark} ${wordmark.className}`}>Bettagram</span>
-      <div className={styles.topIcons}>
-        <button className={styles.iconButton} aria-label="New post" onClick={onPost}>
-          <PlusSquareIcon size={26} />
-        </button>
-      </div>
     </header>
   );
 }

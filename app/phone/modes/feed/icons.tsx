@@ -30,10 +30,6 @@ export const BookmarkIcon = (p: Props) => (
 export const MoreIcon = (p: Props) => (
   <Svg {...p} filled><circle cx="5.5" cy="12" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle cx="18.5" cy="12" r="1.5" /></Svg>
 );
-export const PlusSquareIcon = (p: Props) => (
-  <Svg {...p}><rect x="3" y="3" width="18" height="18" rx="5" /><path d="M12 7.5 V 16.5 M 7.5 12 H 16.5" /></Svg>
-);
-/** Direct messages: a speech bubble with a zigzag through it. */
 /**
  * Bettagram's own mark, for its push notifications: deep water, one cell of
  * the work's grid as a neon wireframe cube (its hidden edges faint), and a

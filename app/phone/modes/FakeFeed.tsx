@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BANNER_MS, HATE_REPLIES, HATE_REPLY_GAP_MS, NOTICES, feedPage, noticeSchedule, personalize, type CardAction, type Notice } from "@/lib/feed";
+import { BANNER_MS, NOTICES, feedPage, noticeSchedule, personalize, type CardAction, type Notice } from "@/lib/feed";
 import { FEED_MS, WAKE_TEXT, type ClientToServer, type FeedEvent } from "@/lib/protocol";
 import { WaterBackdrop } from "@/app/_components/PaintedWater";
 import { notify, preloadChimes } from "@/app/_components/chimes";
@@ -98,13 +98,6 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
   const [card, setCard] = useState<Banner | null>(null);
   const cardRef = useRef<Banner | null>(null);
   const [liked, setLiked] = useState(() => new Set(savedEvents.filter((event) => event.kind === "like").map((event) => event.id)));
-  // When the visitor posted their own (ms into the feed): the comments on it come after (HATE_REPLIES).
-  const [postedAt, setPostedAt] = useState(() => savedEvents.find((event) => event.kind === "post")?.t ?? null);
-  const posted = postedAt !== null;
-  const allBanners = useMemo(() => postedAt === null ? BANNERS : [
-    ...BANNERS,
-    ...HATE_REPLIES.map((notice, i) => ({ notice, key: `reply-${i}`, at: postedAt + HATE_REPLY_GAP_MS * (i + 1) })),
-  ], [postedAt]);
   const [shared, setShared] = useState(() => new Set(savedEvents.filter((event) => event.kind === "share").map((event) => event.id)));
   // The comments' words stay on this phone (the server only counts the reply).
   const [comments, setComments] = useState(() => readComments(storageKey));
@@ -217,7 +210,7 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
 
   useEffect(() => {
     if (deadline === null || startedAt === null || done) return;
-    const boundaries = allBanners.flatMap(({ at }) => [startedAt + at, startedAt + at + BANNER_MS])
+    const boundaries = BANNERS.flatMap(({ at }) => [startedAt + at, startedAt + at + BANNER_MS])
       .filter((at) => at < deadline)
       .sort((a, b) => a - b);
     let timer: ReturnType<typeof setTimeout>;
@@ -242,7 +235,7 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
         return;
       }
       if (visible) {
-        for (const banner of allBanners) {
+        for (const banner of BANNERS) {
           const appears = startedAt + banner.at;
           if (now >= appears && now < appears + BANNER_MS && !events.current.has(banner.key)) {
             activeBanners.current.set(banner.key, banner);
@@ -259,7 +252,7 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", sync);
     };
-  }, [allBanners, changeCard, deadline, done, feedEnd, log, serverTime, startedAt]);
+  }, [changeCard, deadline, done, feedEnd, log, serverTime, startedAt]);
 
   const tapSound = useRef<AudioBuffer | null>(null);
   useEffect(() => {
@@ -321,19 +314,6 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
   };
   // A story opened from the row (only to look at; nothing is recorded).
   const [story, setStory] = useState<number | null>(null);
-  // The top bar's +: a post of their own, counted once (its comments follow); a moment of "Shared" each time.
-  const [toast, setToast] = useState(0);
-  const newPost = () => {
-    const at = serverTime();
-    if (!posted && startedAt !== null && log({ kind: "post", tag: "self", intent: true }, undefined, at)) setPostedAt(at - startedAt);
-    pop();
-    setToast((n) => n + 1);
-  };
-  useEffect(() => {
-    if (!toast) return;
-    const timer = setTimeout(() => setToast(0), 1600);
-    return () => clearTimeout(timer);
-  }, [toast]);
   const cardContent = active && card ? personalize(card.notice, ownName).card : undefined;
 
   return (
@@ -346,7 +326,7 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
         inert={!active}
         onPointerDownCapture={(event) => { tapX.current = event.clientX; }}
       >
-        <TopBar onPost={newPost} />
+        <TopBar />
         <main
           ref={scrollRef}
           className={styles.feed}
@@ -378,7 +358,6 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
         </main>
 
         {active && story !== null && <StoryViewer start={story} onClose={() => setStory(null)} onStep={pop} />}
-        {toast > 0 && <div key={toast} className={insta.toast}>{posted ? "Shared to your feed" : "Sharing…"}</div>}
 
         {/* Notifications, as the phone's own push banners: tap opens one, a flick up clears it. */}
         {active && (
