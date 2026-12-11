@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useBetta } from "@/hooks/useBetta";
 import { creak, release } from "@/app/_components/chimes";
-import { preloadPiano, setPianoLevel, startPiano, stopPiano } from "@/app/_components/piano";
+import { preloadEnsemble, setLevels, startEnsemble, stopEnsemble, VOICES, type Voice } from "@/app/_components/ensemble";
 import type { AdminCommand, Hello, Look, Reaction, SessionState } from "@/lib/protocol";
 import { ProjectionControls } from "./ProjectionControls";
 import { Landing } from "./Landing";
@@ -18,9 +18,18 @@ import { useWakeAudio } from "./useWakeAudio";
 import styles from "./screen.module.css";
 
 const GRID_FADE_MS = 2200;
-/** The piano's fades (s): in over the pull back and the open tank, out as the phones go into their cells. */
-const PIANO_FADE_IN_S = 4;
-const PIANO_FADE_OUT_S = 6;
+/** The music's fades (s): an instrument coming in, and going out. */
+const MUSIC_FADE_IN_S = 4;
+const MUSIC_FADE_OUT_S = 6;
+/**
+ * The room's music by scene (ensemble.ts): which instruments play, and how long
+ * after the scene starts each comes in (ms), so it grows as the work goes on.
+ */
+const MUSIC: Record<"zoom" | "break" | "open", Partial<Record<Voice, number>>> = {
+  zoom: { piano: 0 },
+  break: { piano: 0, strings: 0 },
+  open: { piano: 0, strings: 0, harp: 6000, bass: 12000 },
+};
 const MAX_REACTIONS = 240;
 /** A phone turning this many degrees between two samples makes its cell creak; one creak at a time in the room. */
 const CREAK_DEG = 12;
@@ -75,20 +84,29 @@ export function Screen({ room, adminKey, socketUrl }: Props) {
   // The tank hum runs under every stage, from the lobby on.
   useAmbience(true);
   useWakeAudio(state, clockOffset);
-  // The piano is the room's, not the phones'. Silent through the feed; it comes in as the
-  // camera pulls back over the filling grid (born, from fillAt), fades out as each phone
-  // swims into its own cell (the grid's wake), stays out while the glass is broken, and
-  // comes back once the walls are down and everyone swims together (open). A reset stops it.
-  const pianoRunning = !!state && state.stage !== "lobby" && state.stage !== "input";
-  const pianoHeard = (state?.stage === "born" && state.fillAt !== null) || state?.stage === "open";
-  useEffect(() => { preloadPiano(); }, []);
+  // The music is the room's, not the phones'. Silent through the feed; the piano comes in as
+  // the camera pulls back over the filling grid (born, from fillAt); all of it fades out as each
+  // phone swims into its own cell and looks around; the piano and strings come back as the
+  // glass breaks (escape, go); and for the open tank harp and bass join them. A reset stops it.
+  const musicRunning = !!state && state.stage !== "lobby" && state.stage !== "input";
+  const beat = state?.stage === "grid" ? state.wake?.beat : undefined;
+  const scene = state?.stage === "born" && state.fillAt !== null ? "zoom"
+    : state?.stage === "grid" && (beat === "escape" || beat === "go") ? "break"
+    : state?.stage === "open" ? "open"
+    : null;
+  useEffect(() => { preloadEnsemble(); }, []);
   useEffect(() => {
-    if (pianoRunning) startPiano();
-    else stopPiano();
-  }, [pianoRunning]);
+    if (musicRunning) startEnsemble();
+    else stopEnsemble();
+  }, [musicRunning]);
   useEffect(() => {
-    setPianoLevel(pianoHeard, pianoHeard ? PIANO_FADE_IN_S : PIANO_FADE_OUT_S);
-  }, [pianoHeard]);
+    const playing = scene ? MUSIC[scene] : {};
+    const out = Object.fromEntries(VOICES.filter((voice) => !(voice in playing)).map((voice) => [voice, 0]));
+    setLevels(out, MUSIC_FADE_OUT_S);
+    const timers = Object.entries(playing).map(([voice, after]) =>
+      setTimeout(() => setLevels({ [voice]: 1 }, MUSIC_FADE_IN_S), after));
+    return () => timers.forEach(clearTimeout);
+  }, [scene]);
 
   // Grid stage: where each phone looks, for its cell to shake; a hard turn creaks.
   const looks = useRef(new Map<string, Look>());

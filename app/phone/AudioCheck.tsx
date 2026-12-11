@@ -7,7 +7,7 @@
 
 import { useEffect, useState } from "react";
 import { audioContext, loadSound, playSound } from "@/app/_components/sound";
-import { pianoStatus, preloadPiano, testPiano } from "@/app/_components/piano";
+import { audioStatus as pianoStatus, testPiano } from "@/app/_components/ensemble";
 
 export function AudioCheck() {
   const [, tick] = useState(0);
@@ -27,7 +27,7 @@ export function AudioCheck() {
       <div>piano {pianoStatus.stage} · bars {pianoStatus.bars}</div>
       {pianoStatus.error && <div style={{ maxWidth: 260, wordBreak: "break-all" }}>err {pianoStatus.error}</div>}
       <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
-        <button style={{ font: "inherit", padding: "4px 8px" }} onClick={() => { void ctx.resume(); preloadPiano(); testPiano(); }}>piano</button>
+        <button style={{ font: "inherit", padding: "4px 8px" }} onClick={() => { void ctx.resume(); testPiano(); }}>piano</button>
         <button style={{ font: "inherit", padding: "4px 8px" }} onClick={() => {
           void ctx.resume();
           void loadSound("/audio/bubbles/bubble-cluster-phone.mp3").then((b) => playSound(b));
