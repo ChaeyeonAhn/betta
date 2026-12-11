@@ -8,8 +8,10 @@
 // is the whole ensemble at its fullest (setGrand): a longer, moving
 // progression, the strings doubled at the octave, the piano in twos more often.
 //
-//   piano    slow single notes, one about every three seconds, ringing into
-//            each other, over a soft low note held under each chord
+//   piano    short phrases of two to four notes, about one a second (three
+//            in four seconds in the open tank), stepping up or down the chord
+//            with breaths between, now and then a grace note or two at once,
+//            over a soft low note held under each chord
 //   strings  a violin pad (two low notes of the chord, held for the bar) under a
 //            slow line on top that moves every half bar to a near chord note,
 //            never more than a fifth, so it sings without wandering
@@ -102,27 +104,57 @@ type Instrument = {
   play: (sampler: ToneModule.Sampler, chord: Chord, bar: number, at: number) => void;
 };
 
-let lastNote = -1;
+/** The piano's range for its phrases (MIDI), where it is in the current chord's keys, and its phrase. */
+const PIANO_LOW = midi("D4");
+const PIANO_HIGH = midi("A5");
+const piano = { at: 3, dir: 1, left: 0 };
+
+/** The chord's notes (and their octave up) within the piano's range, low to high. */
+function pianoKeys(chord: Chord) {
+  return [...new Set([...chord.notes, ...chord.notes.map((note) => octave(note, 1))])]
+    .filter((note) => midi(note) >= PIANO_LOW && midi(note) <= PIANO_HIGH)
+    .sort((a, b) => midi(a) - midi(b));
+}
 
 const INSTRUMENTS: Record<Voice, Instrument> = {
   piano: {
     baseUrl: "/audio/piano/",
     urls: urls(["C3", "Ds3", "Fs3", "A3", "C4", "Ds4", "Fs4", "A4", "C5", "Ds5", "Fs5", "A5"]),
-    volume: -30,
+    volume: -22,
     release: 3,
     play(sampler, chord, _bar, at) {
       // The chord's low note, soft, held under the whole bar and a little past it.
       sampler.triggerAttackRelease(chord.bass, BAR * 1.2, at, 0.3);
-      // Four single notes from the chord's upper half, never the same one twice running,
-      // each ringing on into the next; a touch of loose timing, and now and then two at once.
-      const upper = chord.notes.slice(2);
-      for (let step = 0; step < 4; step++) {
-        let pick = Math.floor(Math.random() * upper.length);
-        if (pick === lastNote) pick = (pick + 1 + Math.floor(Math.random() * (upper.length - 1))) % upper.length;
-        lastNote = pick;
-        const when = at + step * STEP + (Math.random() - 0.5) * 0.25;
-        sampler.triggerAttackRelease(upper[pick], STEP * 2.4, when, 0.42 + Math.random() * 0.18);
-        if (Math.random() < (grand ? 0.45 : 0.22)) sampler.triggerAttackRelease(chord.notes[pick], STEP * 2, when + 0.05, 0.3 + Math.random() * 0.1);
+      // About a note a second, in phrases: each walks the chord a key (sometimes two) at a time
+      // one way, its last note held a little longer; a breath between phrases now and then.
+      const keys = pianoKeys(chord);
+      const slots = grand ? 16 : 12;
+      const step = BAR / slots;
+      for (let slot = 0; slot < slots; slot++) {
+        if (piano.left <= 0) {
+          const ratio = piano.at / (keys.length - 1);
+          piano.dir = ratio > 0.7 ? -1 : ratio < 0.3 ? 1 : Math.random() < 0.5 ? -1 : 1;
+          piano.left = 2 + Math.floor(Math.random() * 3);
+          if (slot > 0 && Math.random() < 0.4) continue;
+        } else if (Math.random() < 0.08) continue;
+        let next = piano.at + piano.dir * (Math.random() < 0.8 ? 1 : 2);
+        if (next < 0 || next >= keys.length) {
+          piano.dir *= -1;
+          next = piano.at + piano.dir;
+        }
+        piano.at = Math.max(0, Math.min(keys.length - 1, next));
+        piano.left--;
+        const note = keys[piano.at];
+        const ends = piano.left === 0;
+        const when = at + slot * step + (Math.random() - 0.5) * 0.12;
+        const velocity = 0.35 + Math.random() * 0.25 + (ends ? 0.06 : 0);
+        sampler.triggerAttackRelease(note, ends ? step * 2.2 : Math.min(1.5, step * 1.6), when, velocity);
+        // A grace note from the key before, just ahead of it.
+        const before = keys[piano.at - piano.dir];
+        if (before && Math.random() < 0.08) sampler.triggerAttackRelease(before, 0.2, when - 0.15, velocity * 0.6);
+        // Two at once: the key two below with it.
+        const under = keys[piano.at - 2];
+        if (under && Math.random() < (grand ? 0.3 : 0.12)) sampler.triggerAttackRelease(under, step * 1.4, when + 0.03, velocity * 0.7);
       }
     },
   },

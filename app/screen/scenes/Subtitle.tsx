@@ -11,7 +11,7 @@
 // again, for as long as it is shown: the typing is the loading motion.
 
 import { useEffect, useRef, useState } from "react";
-import { chime } from "@/app/_components/chimes";
+import { chime, thud } from "@/app/_components/chimes";
 import { WAKE_CHAR_MS, WAKE_TYPE_DELAY_MS } from "@/lib/protocol";
 import styles from "./Subtitle.module.css";
 
@@ -33,7 +33,7 @@ function looped(length: number, elapsed: number, rest: number) {
   return 0;
 }
 
-export function Subtitle({ text, from, hold = Infinity, place = "bottom", ring = true, loop }: {
+export function Subtitle({ text, from, hold = Infinity, place = "bottom", ring = true, voice = "bell", loop }: {
   text: string;
   from: number;
   /** ms after `from` that the line starts to fade (Infinity: it stays). */
@@ -41,6 +41,8 @@ export function Subtitle({ text, from, hold = Infinity, place = "bottom", ring =
   /** middle: the projection's centre; bottom: its foot; low: a phone, above its hint; center: a phone's middle ("diving…"). */
   place?: "middle" | "bottom" | "low" | "center";
   ring?: boolean;
+  /** What each letter rings: the bell (a soft pentatonic run), or thud (one low note, the same every letter). */
+  voice?: "bell" | "thud";
   /** ms the typed line rests before it is erased and typed again, over and over (no bells). */
   loop?: number;
 }) {
@@ -59,7 +61,7 @@ export function Subtitle({ text, from, hold = Infinity, place = "bottom", ring =
       const next = typed();
       if (ring && loop === undefined) {
         for (let i = rung.current; i < next; i++) {
-          if (text[i] !== " ") chime(i, i === text.length - 1);
+          if (text[i] !== " ") (voice === "thud" ? thud : chime)(i, i === text.length - 1);
         }
       }
       rung.current = next;
@@ -70,7 +72,7 @@ export function Subtitle({ text, from, hold = Infinity, place = "bottom", ring =
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
     // typed() reads only text, from and loop.
-  }, [text, from, hold, ring, loop]);
+  }, [text, from, hold, ring, voice, loop]);
 
   return (
     <div className={styles.root} data-place={place} data-gone={gone} style={{ transitionDuration: `${FADE_MS}ms` }} aria-live="polite">

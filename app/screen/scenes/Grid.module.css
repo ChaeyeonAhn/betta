@@ -67,16 +67,3 @@
   pointer-events: none;
 }
 
-.footer {
-  position: absolute;
-  left: 50%;
-  bottom: 12px;
-  width: 560px;
-  transform: translateX(-50%);
-  text-align: center;
-}
-
-.hint {
-  margin: 0 auto;
-}
-

@@ -4,12 +4,13 @@
 // AudioContext from sound.ts, so the same gesture unlocks both):
 //
 //   chime    one typed letter of the subtitle: a soft, low bell through a low-pass, a lower, longer one to end the line
+//   thud     one typed letter of "why not break it?": the same low, round note every time, a fuller one to end it
 //   crack    a glass cracking: a sharp snap, a crackle and a glassy ring
 //   shatter  a glass giving way: a burst, a thump, then shards falling for a second and a half
 //   creak    a cell straining as its visitor looks around
 //   notify   a phone's notification, bright and unfiltered, to make the room look down
 //   bloom    the phone's betta becoming its adult: a low swell and a slow rising bell
-//   cardIn   the betta card arriving: a bright bell rising A–C#–E–A over a soft chord, a high glint on top
+//   cardIn   the betta card arriving: a short, sharp "tteu-ro-rong!", three quick high notes up, the last one accented
 //   joined   a new visitor's icon landing in the lobby pool: one bell, like the subtitle's
 //   release  the grid going and the open tank coming: one low, soft chord that
 //            breathes in and fades (no glass, no rush of water, nothing bright)
@@ -34,6 +35,10 @@ type Kit = {
   swell: ToneModule.PolySynth;
   /** A quiet sine pad through the muffle, for release. */
   hush: ToneModule.PolySynth;
+  /** A low, round knock (a drum barely bending in pitch), for thud. */
+  knock: ToneModule.MembraneSynth;
+  /** A bright bell that dies at once, nearly dry, for cardIn. */
+  chirp: ToneModule.PolySynth;
 };
 
 let kit: Promise<Kit> | null = null;
@@ -114,7 +119,27 @@ function load() {
       envelope: { attack: 0.9, decay: 0.5, sustain: 0.5, release: 1.4 },
       volume: -24,
     }).connect(muffle);
-    return { Tone, bell, tick, snap, ring, burst, thump, strain, ping, swell, hush };
+    const knock = new Tone.MembraneSynth({
+      pitchDecay: 0.025,
+      octaves: 1.2,
+      oscillator: { type: "sine" },
+      envelope: { attack: 0.002, decay: 0.36, sustain: 0, release: 0.25 },
+      volume: -8,
+    }).connect(muffle);
+    // Mostly dry, so it stays short and sharp: a touch of room through the reverb, the rest straight out.
+    const dry = new Tone.Gain(0.8).toDestination();
+    const chirp = new Tone.PolySynth(Tone.FMSynth, {
+      harmonicity: 3,
+      modulationIndex: 2.6,
+      oscillator: { type: "sine" },
+      modulation: { type: "sine" },
+      envelope: { attack: 0.001, decay: 0.16, sustain: 0, release: 0.12 },
+      modulationEnvelope: { attack: 0.001, decay: 0.08, sustain: 0, release: 0.08 },
+      volume: -4,
+    });
+    chirp.connect(dry);
+    chirp.connect(new Tone.Gain(0.25).connect(reverb));
+    return { Tone, bell, tick, snap, ring, burst, thump, strain, ping, swell, hush, knock, chirp };
   });
   kit.catch(() => { kit = null; });
   return kit;
@@ -143,6 +168,13 @@ export function chime(index: number, last = false) {
     }
     const note = LETTER_NOTES[(index * 7 + (index >> 2)) % LETTER_NOTES.length];
     bell.triggerAttackRelease(note, 0.12, now, 0.35 + ((index * 37) % 10) / 30);
+  });
+}
+
+/** One typed letter of "why not break it?": always the same low note, only its weight changing a little; the last one fuller. */
+export function thud(index: number, last = false) {
+  play(({ knock }, now) => {
+    knock.triggerAttackRelease("D2", last ? 0.5 : 0.25, now, last ? 1 : 0.62 + ((index * 37) % 10) / 40);
   });
 }
 
@@ -203,10 +235,11 @@ export function bloom() {
 
 /** The betta card arriving on the phone: unmistakable but gentle, the notification's bright bell rising over a soft chord. */
 export function cardIn() {
-  play(({ ping, ring, swell }, now) => {
-    swell.triggerAttackRelease(["A3", "E4"], 1.6, now, 0.45);
-    ["A4", "C#5", "E5", "A5"].forEach((note, i) => ping.triggerAttackRelease(note, 0.9, now + i * 0.13, 0.62 - i * 0.04));
-    ring.triggerAttackRelease("E6", 0.6, now + 0.5, 0.35);
+  play(({ chirp }, now) => {
+    // "tteu-ro-rong!": two grace notes close together, then the accented top, a little longer.
+    chirp.triggerAttackRelease("C#6", 0.05, now, 0.55);
+    chirp.triggerAttackRelease("E6", 0.05, now + 0.055, 0.65);
+    chirp.triggerAttackRelease("A6", 0.14, now + 0.11, 1);
   });
 }
 

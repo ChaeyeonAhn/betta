@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { BettaShape } from "@/app/_components/BettaShape";
 import { iconAspect, iconUrl } from "@/app/_components/surfaceIconImages";
-import { Hint } from "@/app/_components/Hint";
 import { GROW_MS, REVEAL_GLOW_MS, WAKE_TEXT, wakeTypedAfter, type Look, type PlayerView, type SessionState } from "@/lib/protocol";
 import { BettaVisual } from "./BettaCanvas";
 import styles from "./Grid.module.css";
@@ -15,8 +14,8 @@ import { Subtitle } from "./Subtitle";
 import { DIVE_REVEAL_MS } from "@/app/_components/waterEntry";
 import { escapeFrom as escapeStart, growIcons, neonColor, useRevealed } from "./wake";
 
-/** The projection's question stays this long after it is typed, then fades (the tap icon comes as it is typed). */
-const QUESTION_HOLD_MS = 8000;
+/** The projection's question stays this long after it is typed, then fades. No icon: the projection shows none during the grid. */
+const QUESTION_HOLD_MS = 16_000;
 
 /**
  * Creation, the fill and the walls, on one WebGL tank. During the handoff to
@@ -44,11 +43,6 @@ export function Grid({ state, leaving = false, reactions, clockOffset = 0, hando
   const shake = useMemo(() => () => pressure.current, []);
   // A betta stays a grey fry until its reveal, when its cell glows in its visitor's colour (as their phone does).
   const revealed = useRevealed(state.players, clockOffset);
-  const tapReady = useReached(beat === "go" ? wakeAt + asked : null);
-  const hint = !walls || leaving ? null
-    : !wake || (beat === "go" && tapReady) ? "tap"
-    : beat === "look" || beat === "escape" ? "turn"
-    : null;
   const fillStart = state.fillAt === null ? null : state.fillAt - clockOffset;
   // As the dive's water clears, the cages come one by one into the deep (input only).
   const buildStart = state.stage === "input" ? state.stageAt - clockOffset + DIVE_REVEAL_MS : null;
@@ -101,12 +95,7 @@ export function Grid({ state, leaving = false, reactions, clockOffset = 0, hando
           buildStart={buildStart} />
       </BettaVisual>
 
-      {hint && (
-        <footer className={styles.footer}>
-          <Hint kind={hint} size={64} className={styles.hint} />
-        </footer>
-      )}
-      {beat === "go" && !leaving && <Subtitle key={`${state.roundId}:go`} text={WAKE_TEXT.question} from={wakeAt} hold={asked + QUESTION_HOLD_MS} place="middle" />}
+      {beat === "go" && !leaving && <Subtitle key={`${state.roundId}:go`} text={WAKE_TEXT.question} from={wakeAt} hold={asked + QUESTION_HOLD_MS} place="middle" voice="thud" />}
     </section>
   );
 }
@@ -143,15 +132,4 @@ function Cracks({ player, side }: { player: PlayerView; side: number }) {
       })}
     </svg>
   );
-}
-
-/** True once Date.now() reaches `at` (local epoch ms); false while `at` is null. */
-function useReached(at: number | null) {
-  const [reached, setReached] = useState<number | null>(null);
-  useEffect(() => {
-    if (at === null) return;
-    const timer = setTimeout(() => setReached(at), Math.max(0, at - Date.now()));
-    return () => clearTimeout(timer);
-  }, [at]);
-  return at !== null && reached === at;
 }
