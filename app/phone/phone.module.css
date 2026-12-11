@@ -16,14 +16,14 @@
   margin: 0;
   font-family: var(--display-serif);
   font-weight: 500;
-  font-size: clamp(36px, 10vw, 58px);
+  font-size: calc(clamp(36px, 10vw, 58px) * var(--type, 1));
 }
 
 .dim {
   margin: 0.5rem 0 0;
   color: var(--silver);
   font-family: var(--font-mono);
-  font-size: 0.875rem;
+  font-size: calc(0.875rem * var(--type, 1));
   max-width: 34ch;
   margin-inline: auto;
   line-height: 1.7;

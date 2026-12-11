@@ -2,12 +2,13 @@
 
 // The phone's first screen, before it joins: "turn your sound on" and
 // "tap to dive in", white on black boxes. That one tap unlocks the page's
-// audio (with a silent note, so iOS lets it play), asks iOS for the motion
+// audio (with a silent note, so iOS lets it play, and a silent looping clip, so
+// iOS's ringer switch doesn't mute it), asks iOS for the motion
 // sensor, and only then joins the room, so the visitor's icon drops into the
 // projection's pool the moment they tap.
 
 import { useState } from "react";
-import { audioContext, output, unlockAudio } from "@/app/_components/sound";
+import { audioContext, keepAudioSession, output, unlockAudio } from "@/app/_components/sound";
 import { requestMotion } from "./motion";
 import styles from "./StartGate.module.css";
 
@@ -17,6 +18,8 @@ export function StartGate({ onStart }: { onStart: () => void }) {
     if (leaving) return;
     setLeaving(true);
     unlockAudio();
+    // Through the ringer switch on phones too old for audioSession.
+    keepAudioSession();
     const c = audioContext();
     void c.resume();
     const silent = c.createBufferSource();

@@ -111,7 +111,7 @@
   background: #000;
   color: #fff;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: calc(12px * var(--type, 1));
   text-transform: uppercase;
 }
 
@@ -150,7 +150,7 @@
   border-radius: 0;
   background: #000;
   color: rgb(255 255 255 / 55%);
-  font: 400 11px / 1 ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  font: 400 calc(11px * var(--type, 1)) / 1 ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
 }
 
 .views button[aria-pressed="true"] {
@@ -168,7 +168,7 @@
   border-radius: 50%;
   background: #000;
   color: #fff;
-  font: 400 15px / 1 system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Inter, Arial, sans-serif;
+  font: 400 calc(15px * var(--type, 1)) / 1 system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Inter, Arial, sans-serif;
 }
 
 .explain {
@@ -190,7 +190,7 @@
   padding: 22px 24px;
   border: 1px solid #fff;
   background: #000;
-  font: 400 14px / 1.45 system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Inter, Arial, sans-serif;
+  font: 400 calc(14px * var(--type, 1)) / 1.45 system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Inter, Arial, sans-serif;
 }
 
 .meanings dt {

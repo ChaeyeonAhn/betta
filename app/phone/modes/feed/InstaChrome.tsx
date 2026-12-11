@@ -1,14 +1,15 @@
 "use client";
 
 // The photo app's frame around the feed (Bettagram, in the manner of a real
-// one, dark mode): the top bar with its wordmark, the stories row, the tab bar,
-// and the round faces they use. Only the tab bar's + does anything that counts
-// (a post); everything else answers a tap with the feed's bubble (onTap).
+// one, dark mode): the top bar with its wordmark, the stories row, and the
+// round faces they use. No tab bar: only what does something is drawn. The top
+// bar's + is the post (it counts); ♡ and messages answer a tap with the feed's
+// bubble (onTap).
 
 import Image from "next/image";
 import { Grand_Hotel } from "next/font/google";
 import { AUTHORS, authorPhoto } from "./fakeCounts";
-import { DirectIcon, HeartIcon, HomeIcon, PlusSquareIcon, ReelsIcon, SearchIcon } from "./icons";
+import { DirectIcon, HeartIcon, PlusSquareIcon } from "./icons";
 import styles from "./Insta.module.css";
 
 const wordmark = Grand_Hotel({ weight: "400", subsets: ["latin"] });
@@ -30,11 +31,14 @@ export function OwnAvatar({ name, size }: { name: string; size: number }) {
   );
 }
 
-export function TopBar({ onTap }: { onTap: () => void }) {
+export function TopBar({ onPost, onTap }: { onPost: () => void; onTap: () => void }) {
   return (
     <header className={styles.topBar}>
       <span className={`${styles.wordmark} ${wordmark.className}`}>Bettagram</span>
       <div className={styles.topIcons}>
+        <button className={styles.iconButton} aria-label="New post" onClick={onPost}>
+          <PlusSquareIcon size={26} />
+        </button>
         <button className={styles.iconButton} aria-label="Activity" onClick={onTap}>
           <HeartIcon size={26} />
           <span className={styles.dot} />
@@ -66,17 +70,5 @@ export function Stories({ name, onTap, onOpen }: { name: string; onTap: () => vo
         </button>
       ))}
     </div>
-  );
-}
-
-export function TabBar({ name, onPost, onTap }: { name: string; onPost: () => void; onTap: () => void }) {
-  return (
-    <nav className={styles.tabBar}>
-      <button className={styles.tab} aria-label="Home" aria-current="page" onClick={onTap}><HomeIcon size={27} filled /></button>
-      <button className={styles.tab} aria-label="Search" onClick={onTap}><SearchIcon size={27} /></button>
-      <button className={styles.tab} aria-label="New post" onClick={onPost}><PlusSquareIcon size={27} /></button>
-      <button className={styles.tab} aria-label="Reels" onClick={onTap}><ReelsIcon size={27} /></button>
-      <button className={styles.tab} aria-label="Profile" onClick={onTap}><OwnAvatar name={name} size={27} /></button>
-    </nav>
   );
 }

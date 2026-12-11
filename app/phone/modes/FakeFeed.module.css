@@ -10,13 +10,12 @@
   --red: #ff3040;
   --line: rgb(255 255 255 / 86%);
   --top-bar: 50px;
-  --tab-bar: 50px;
   position: fixed;
   inset: 0;
   background: var(--paper);
   color: var(--ink);
   font-family: var(--font-sans);
-  font-size: 14px;
+  font-size: calc(14px * var(--type, 1));
   text-align: left;
   overflow: hidden;
 }
@@ -80,9 +79,10 @@
 .feed {
   position: absolute;
   top: calc(var(--top-bar) + env(safe-area-inset-top));
-  bottom: calc(var(--tab-bar) + env(safe-area-inset-bottom));
+  bottom: 0;
   left: 0;
   right: 0;
+  padding-bottom: env(safe-area-inset-bottom);
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
 }
@@ -145,7 +145,7 @@
 
 .cardTitle {
   margin: 0 0 10px;
-  font-size: 15px;
+  font-size: calc(15px * var(--type, 1));
   font-weight: 600;
   text-align: center;
 }
@@ -153,7 +153,7 @@
 .cardBody {
   margin: 10px 0 0;
   color: var(--ink);
-  font-size: 15px;
+  font-size: calc(15px * var(--type, 1));
   text-align: center;
 }
 
@@ -168,7 +168,7 @@
   flex: 1;
   padding: 11px 0;
   border-radius: 10px;
-  font-size: 14px;
+  font-size: calc(14px * var(--type, 1));
   font-weight: 600;
   text-align: center;
 }
@@ -190,7 +190,7 @@
 }
 
 .intro label {
-  font: 400 14px / 1.35 var(--font-mono);
+  font: 400 calc(14px * var(--type, 1)) / 1.35 var(--font-mono);
 }
 
 .name {
@@ -201,7 +201,7 @@
   border-radius: 0;
   background: #000;
   color: #fff;
-  font: 400 16px / 1 var(--font-mono); /* 16px keeps iOS from zooming in */
+  font: 400 calc(16px * var(--type, 1)) / 1 var(--font-mono); /* 16px keeps iOS from zooming in */
   text-align: center;
 }
 

@@ -181,6 +181,7 @@ export const WAKE_TEXT = {
   caught: "you\u2019re all caught up!",
   name: "what is your name?",
   surf: "surf through the app!",
+  diving: "diving\u2026",
   look: "look around.",
   go: "inside your grid, all you can do is tap.",
   question: "why not break it?",

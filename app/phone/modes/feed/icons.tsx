@@ -2,7 +2,7 @@ import { useId } from "react";
 
 // The feed's icons: plain line drawings in the manner of a photo app's, drawn
 // here (no app's own assets). 24×24, stroked in currentColor; `filled` fills
-// them (a liked heart, the active home tab, a saved bookmark).
+// them (a liked heart, a saved bookmark).
 
 type Props = { filled?: boolean; size?: number };
 
@@ -30,21 +30,8 @@ export const BookmarkIcon = (p: Props) => (
 export const MoreIcon = (p: Props) => (
   <Svg {...p} filled><circle cx="5.5" cy="12" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle cx="18.5" cy="12" r="1.5" /></Svg>
 );
-export const HomeIcon = (p: Props) => (
-  <Svg {...p}><path d="M3.5 10.2 L 12 3 L 20.5 10.2 V 20.5 H 14.8 V 14.5 H 9.2 V 20.5 H 3.5 Z" /></Svg>
-);
-export const SearchIcon = (p: Props) => (
-  <Svg {...p}><circle cx="10.5" cy="10.5" r="7" /><path d="M15.6 15.6 L 21 21" /></Svg>
-);
 export const PlusSquareIcon = (p: Props) => (
   <Svg {...p}><rect x="3" y="3" width="18" height="18" rx="5" /><path d="M12 7.5 V 16.5 M 7.5 12 H 16.5" /></Svg>
-);
-export const ReelsIcon = (p: Props) => (
-  <Svg {...p}>
-    <rect x="3" y="3" width="18" height="18" rx="5" />
-    <path d="M3 8.5 H 21 M 8.2 3.2 L 11 8.5 M 13.8 3.2 L 16.6 8.5" />
-    <path d="M10.3 11.6 V 17.2 L 15 14.4 Z" />
-  </Svg>
 );
 /** Direct messages: a speech bubble with a zigzag through it. */
 export const DirectIcon = (p: Props) => (

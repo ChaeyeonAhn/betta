@@ -12,5 +12,10 @@ export default async function PhonePage({
 }) {
   const params = await searchParams;
   const room = typeof params.room === "string" ? params.room : DEFAULT_ROOM;
-  return <Phone room={room} socketUrl={process.env.SOCKET_URL ?? null} />;
+  // Every phone text size is calc(N * var(--type, 1)): the phone's letters are a fifth larger than drawn.
+  return (
+    <div style={{ display: "contents", "--type": 1.2 } as React.CSSProperties}>
+      <Phone room={room} socketUrl={process.env.SOCKET_URL ?? null} />
+    </div>
+  );
 }

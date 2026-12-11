@@ -19,8 +19,9 @@
   animation: none;
 }
 
-/* The phone goes dark. */
-.root[data-kind="dark"] {
+/* The phone goes dark (with "diving…" while the projection dives). */
+.root[data-kind="dark"],
+.root[data-kind="diving"] {
   background: #000;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
@@ -56,7 +57,7 @@
 .text {
   margin: 0;
   color: #fff;
-  font: 400 14px / 1.35 var(--font-mono);
+  font: 400 calc(14px * var(--type, 1)) / 1.35 var(--font-mono);
   text-align: center;
 }
 

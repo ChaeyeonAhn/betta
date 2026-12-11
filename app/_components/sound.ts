@@ -58,6 +58,45 @@ export function unlockAudio() {
   for (const type of ["pointerdown", "touchend", "keydown"]) window.addEventListener(type, resume);
 }
 
+/** Half a second of silence as a WAV (8 kHz, 8-bit mono, so 128 is the zero line). */
+function silentWav() {
+  const samples = 4000;
+  const bytes = new Uint8Array(44 + samples);
+  const view = new DataView(bytes.buffer);
+  const text = (at: number, word: string) => { for (let i = 0; i < word.length; i++) bytes[at + i] = word.charCodeAt(i); };
+  text(0, "RIFF"); view.setUint32(4, 36 + samples, true); text(8, "WAVE");
+  text(12, "fmt "); view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+  view.setUint32(24, 8000, true); view.setUint32(28, 8000, true); view.setUint16(32, 1, true); view.setUint16(34, 8, true);
+  text(36, "data"); view.setUint32(40, samples, true);
+  bytes.fill(128, 44);
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return `data:audio/wav;base64,${btoa(binary)}`;
+}
+
+let session: HTMLAudioElement | null = null;
+/**
+ * Call from a tap. iOS mutes Web Audio with the ringer switch on silent; while
+ * an HTML media element is playing, the page's audio is treated as media and
+ * plays anyway (the fallback for phones where audioSession above does nothing).
+ * So a silent clip loops for as long as the page is in front.
+ */
+export function keepAudioSession() {
+  if (session) return;
+  session = new Audio(silentWav());
+  session.loop = true;
+  session.setAttribute("playsinline", "");
+  session.setAttribute("x-webkit-airplay", "deny");
+  const play = () => { void session?.play().catch(() => {}); };
+  play();
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) session?.pause();
+    else play();
+  });
+  // If iOS refused it (not a tap after all), the next touch starts it.
+  window.addEventListener("touchend", () => { if (session?.paused && !document.hidden) play(); });
+}
+
 export function loadSound(url: string): Promise<AudioBuffer> {
   let buffer = loading.get(url);
   if (!buffer) {

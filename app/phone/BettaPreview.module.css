@@ -26,5 +26,5 @@
   margin-top: 2px;
   color: var(--silver);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: calc(11px * var(--type, 1));
 }

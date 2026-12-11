@@ -10,7 +10,7 @@ import { MODAL_HOLD_MS, WakeModal } from "../WakeModal";
 import styles from "./FakeFeed.module.css";
 import insta from "./feed/Insta.module.css";
 import { FeedPhoto, PostView, type FeedPost, type Log } from "./feed/PostView";
-import { Stories, TabBar, TopBar } from "./feed/InstaChrome";
+import { Stories, TopBar } from "./feed/InstaChrome";
 import { PushBanner } from "./feed/PushBanner";
 import { StoryViewer } from "./feed/StoryViewer";
 
@@ -60,13 +60,15 @@ function readEvents(storageKey: string, roundId: string): FeedEvent[] {
   return [];
 }
 
-export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, clockOffset, done, connected }: {
+export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, diveFrom = 0, clockOffset, done, connected }: {
   send: Send;
   roundId: string;
   storageKey: string;
   startedAt: number | null;
   /** The phone has rung: until then it stays black while the room looks at the projection. */
   called?: boolean;
+  /** Local epoch ms the projection's dive began, for "diving…" while the phone waits to ring. */
+  diveFrom?: number;
   clockOffset: number;
   done: boolean;
   connected: boolean;
@@ -293,7 +295,7 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
         inert={!active}
         onPointerDownCapture={(event) => { tapX.current = event.clientX; }}
       >
-        <TopBar onTap={pop} />
+        <TopBar onPost={newPost} onTap={pop} />
         <main
           ref={scrollRef}
           className={styles.feed}
@@ -324,7 +326,6 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
           ))}
         </main>
 
-        <TabBar name={ownName} onPost={newPost} onTap={pop} />
         {active && story !== null && <StoryViewer start={story} onClose={() => setStory(null)} onStep={pop} />}
         {toast > 0 && <div key={toast} className={insta.toast}>{posted ? "Shared to your feed" : "Sharing…"}</div>}
 
@@ -361,7 +362,7 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
       </section>
 
       {/* Black from the first frame: a fade in would let the feed show through while the projection dives. */}
-      {intro && !called && <WakeModal kind="dark" instant />}
+      {intro && !called && <WakeModal kind="diving" instant from={diveFrom} />}
       {intro && called && named && <WakeModal kind="surf" />}
       {intro && called && !named && (
         <dialog
