@@ -118,8 +118,10 @@ export type PlayerView = {
  * goes black (DARK_MS), then their betta grows in its cell on the projection
  * and shows on the phone at the same moment (`revealAt`), both in their neon
  * colour for REVEAL_GLOW_MS. The room moves on to `born` REVEAL_HOLD_MS after the last reveal.
+ * CAUGHT_MS covers the phone's way out: the box alone (FakeFeed EXIT_LEAD_MS 3.5 s),
+ * the cube (2.1 s) and the water clearing to the cell.
  */
-export const CAUGHT_MS = 5000;
+export const CAUGHT_MS = 7500;
 /**
  * From `revealAt`, the visitor's icons (the reactions their feed gave) circle
  * the fry, faster and closer, for GROW_MS; then they sink into it, it turns

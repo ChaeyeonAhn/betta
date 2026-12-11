@@ -61,7 +61,7 @@ function readEvents(storageKey: string, roundId: string): FeedEvent[] {
 }
 
 /** "you're all caught up!" stands alone this long before the feed leaves for the water. */
-const EXIT_LEAD_MS = 1500;
+const EXIT_LEAD_MS = 3500;
 const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /**
