@@ -7,6 +7,8 @@
 // start, so the letters never shift. Each letter rings a small bell (chimes.ts)
 // when `ring` is set. `from` is the local epoch ms the line's beat began, so a
 // reloaded page picks the line up where it was, without ringing the letters it missed.
+// With `loop`, a line that waits ("diving…") types, rests, erases and types
+// again, for as long as it is shown: the typing is the loading motion.
 
 import { useEffect, useRef, useState } from "react";
 import { chime } from "@/app/_components/chimes";
@@ -14,8 +16,22 @@ import { WAKE_CHAR_MS, WAKE_TYPE_DELAY_MS } from "@/lib/protocol";
 import styles from "./Subtitle.module.css";
 
 const FADE_MS = 900;
+/** loop: erasing goes this much faster than typing, and the empty box waits this long (ms). */
+const ERASE_SPEED = 2.5;
+const EMPTY_MS = 450;
 
-export function Subtitle({ text, from, hold = Infinity, place = "bottom", ring = true, pulse = 0 }: {
+/** How many letters show `elapsed` ms into a looping line that rests `rest` ms once typed. */
+function looped(length: number, elapsed: number, rest: number) {
+  const type = length * WAKE_CHAR_MS;
+  const erase = type / ERASE_SPEED;
+  const t = elapsed % (type + rest + erase + EMPTY_MS);
+  if (t < type) return Math.floor(t / WAKE_CHAR_MS);
+  if (t < type + rest) return length;
+  if (t < type + rest + erase) return length - Math.ceil((t - type - rest) / (WAKE_CHAR_MS / ERASE_SPEED));
+  return 0;
+}
+
+export function Subtitle({ text, from, hold = Infinity, place = "bottom", ring = true, loop }: {
   text: string;
   from: number;
   /** ms after `from` that the line starts to fade (Infinity: it stays). */
@@ -23,10 +39,14 @@ export function Subtitle({ text, from, hold = Infinity, place = "bottom", ring =
   /** middle: the projection's centre; bottom: its foot; low: a phone, above its hint; center: a phone's middle ("diving…"). */
   place?: "middle" | "bottom" | "low" | "center";
   ring?: boolean;
-  /** Once typed, the last this-many letters pulse slowly (the dots of "diving…"), with no caret. */
-  pulse?: number;
+  /** ms the typed line rests before it is erased and typed again, over and over (no bells). */
+  loop?: number;
 }) {
-  const typed = () => Math.max(0, Math.min(text.length, Math.floor((Date.now() - from - WAKE_TYPE_DELAY_MS) / WAKE_CHAR_MS)));
+  const typed = () => {
+    const elapsed = Date.now() - from - WAKE_TYPE_DELAY_MS;
+    if (loop !== undefined && elapsed > 0) return looped(text.length, elapsed, loop);
+    return Math.max(0, Math.min(text.length, Math.floor(elapsed / WAKE_CHAR_MS)));
+  };
   const [count, setCount] = useState(typed);
   const [gone, setGone] = useState(() => Date.now() >= from + hold);
   const rung = useRef(count);
@@ -35,7 +55,7 @@ export function Subtitle({ text, from, hold = Infinity, place = "bottom", ring =
     let raf = 0;
     const tick = () => {
       const next = typed();
-      if (ring) {
+      if (ring && loop === undefined) {
         for (let i = rung.current; i < next; i++) {
           if (text[i] !== " ") chime(i, i === text.length - 1);
         }
@@ -47,8 +67,8 @@ export function Subtitle({ text, from, hold = Infinity, place = "bottom", ring =
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-    // typed() reads only text and from.
-  }, [text, from, hold, ring]);
+    // typed() reads only text, from and loop.
+  }, [text, from, hold, ring, loop]);
 
   return (
     <div className={styles.root} data-place={place} data-gone={gone} style={{ transitionDuration: `${FADE_MS}ms` }} aria-live="polite">
@@ -56,10 +76,8 @@ export function Subtitle({ text, from, hold = Infinity, place = "bottom", ring =
         {/* The whole line, unseen, sets where the box starts. */}
         <span className={styles.ghost} aria-hidden>{text}<span className={styles.caret} /></span>
         <span className={styles.box} aria-hidden>
-          {pulse > 0 && count >= text.length
-            ? <>{text.slice(0, -pulse)}<span className={styles.pulse}>{text.slice(-pulse)}</span></>
-            : text.slice(0, count)}
-          {!(pulse > 0 && count >= text.length) && <span className={styles.caret} data-done={count >= text.length} />}
+          {text.slice(0, count)}
+          <span className={styles.caret} data-done={count >= text.length} />
         </span>
         <span className={styles.reader}>{text}</span>
       </p>

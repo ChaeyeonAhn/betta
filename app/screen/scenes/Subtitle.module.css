@@ -76,15 +76,6 @@
   animation: none;
 }
 
-/* The trailing dots of a line that waits ("diving…"). */
-.pulse {
-  animation: pulse 1.6s ease-in-out infinite;
-}
-
-@keyframes pulse {
-  50% { opacity: 0.25; }
-}
-
 .reader {
   position: absolute;
   width: 1px;
@@ -99,6 +90,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .root { transition: none; }
-  .caret,
-  .pulse { animation: none; }
+  .caret { animation: none; }
 }

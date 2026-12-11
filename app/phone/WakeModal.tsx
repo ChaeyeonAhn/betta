@@ -2,7 +2,7 @@
 
 // The phone stepping aside for the projection, in words.
 //   caught    as the feed ends: "you're all caught up!", a modal that can't be closed
-//   diving    black with "diving…" typed in its box, while the projection dives (before the phone rings)
+//   diving    black with "diving…" typed, erased and typed again in its box (the loading motion), while the projection dives (before the phone rings)
 //   surf      after the name: "surf through the app!" (taps don't close it; it goes by itself)
 // Words only explain; an action's icon comes when it is due (Cell's hint).
 
@@ -12,6 +12,8 @@ import styles from "./WakeModal.module.css";
 
 /** The must-read modal ("surf through the app!") stays this long and ignores taps. */
 export const MODAL_HOLD_MS = 5000;
+/** "diving…" rests this long once typed, then is erased and typed again. */
+const DIVING_REST_MS = 1000;
 
 export function WakeModal({ kind, onTap, from = 0, instant = false }: {
   kind: "caught" | "diving" | "surf";
@@ -39,7 +41,7 @@ export function WakeModal({ kind, onTap, from = 0, instant = false }: {
           <p className={styles.text}>{WAKE_TEXT.surf}</p>
         </div>
       )}
-      {kind === "diving" && <Subtitle text={WAKE_TEXT.diving} from={from} place="center" ring={false} pulse={1} />}
+      {kind === "diving" && <Subtitle text={WAKE_TEXT.diving} from={from} place="center" ring={false} loop={DIVING_REST_MS} />}
     </div>
   );
 }
