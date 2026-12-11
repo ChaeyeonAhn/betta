@@ -18,19 +18,20 @@
   opacity: 0;
 }
 
-/* The work's words: mono, white on a black box. */
+/* The work's words: mono, white on one black box, a line each, left-aligned. */
 .box {
+  display: grid;
+  gap: 10px;
+  width: min(330px, calc(100vw - 40px));
   margin: 0;
-  padding: 8px 12px;
+  padding: 16px 18px;
   border: 1px solid #fff;
   background: #000;
   color: #fff;
-  font: 400 calc(14px * var(--type, 1)) / 1.35 var(--font-mono);
+  font: 400 calc(14px * var(--type, 1)) / 1.4 var(--font-mono);
+  text-align: left;
 }
 
-/* What to do when iOS asks: a step apart, a little smaller, centred. */
-.note {
-  margin-top: 10px;
-  font-size: calc(12px * var(--type, 1));
-  text-align: center;
+.box p {
+  margin: 0;
 }

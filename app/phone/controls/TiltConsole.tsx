@@ -2,21 +2,17 @@
 
 // Open stage on the phone: drag to steer, and only that (no tilt, no sound).
 // A finger on the screen steers toward where it is from the ring's centre (the
-// betta swims that way); let go and it stops steering. The hint is a finger
-// sliding across, then up and down. A dot in the ring shows the steering like
-// a spirit level, and the arrow on the side it leans to lights up. Sends
-// {x, y} in -1…1 about 20 times a second; the screen adds it as the strongest
-// of the fish's forces.
+// betta swims that way); let go and it stops steering. No hint icon. A dot in
+// the ring shows the steering like a spirit level, and the arrow on the side
+// it leans to lights up. Sends {x, y} in -1…1 about 20 times a second; the
+// screen adds it as the strongest of the fish's forces.
 
-import { useEffect, useRef, useState } from "react";
-import { Hint } from "@/app/_components/Hint";
+import { useEffect, useRef } from "react";
 import type { Steer } from "@/lib/protocol";
 import styles from "./controls.module.css";
 
 const RADIUS = 110;
 const SEND_MS = 50;
-/** The drag icon shows at least this long, and until the first drag. */
-const HINT_MS = 6000;
 const TAP_SLOP = 8;
 
 export function TiltConsole({ onSteer }: { onSteer: (steer: Steer) => void }) {
@@ -24,12 +20,6 @@ export function TiltConsole({ onSteer }: { onSteer: (steer: Steer) => void }) {
   const dot = useRef<HTMLDivElement>(null);
   const arrows = useRef<(HTMLDivElement | null)[]>([]);
   const drag = useRef<{ x: number; y: number; moved: boolean; steer: Steer } | null>(null);
-  const [hinting, setHinting] = useState(true);
-  const [dragged, setDragged] = useState(false);
-  useEffect(() => {
-    const timer = setTimeout(() => setHinting(false), HINT_MS);
-    return () => clearTimeout(timer);
-  }, []);
 
   // What the console says now: the finger while dragging, else nothing.
   const current = (): Steer => (drag.current?.moved ? drag.current.steer : { x: 0, y: 0 });
@@ -82,7 +72,6 @@ export function TiltConsole({ onSteer }: { onSteer: (steer: Steer) => void }) {
         const d = drag.current;
         if (!d) return;
         if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < TAP_SLOP) return;
-        if (!d.moved) setDragged(true);
         d.moved = true;
         d.steer = toSteer(e.clientX, e.clientY);
       }}
@@ -97,7 +86,6 @@ export function TiltConsole({ onSteer }: { onSteer: (steer: Steer) => void }) {
         ))}
         <div ref={dot} className={styles.dot} />
       </div>
-      {(hinting || !dragged) && <Hint kind="drag" size={64} className={styles.consoleHint} />}
     </main>
   );
 }

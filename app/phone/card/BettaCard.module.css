@@ -190,7 +190,8 @@
   padding: 22px 24px;
   border: 1px solid #fff;
   background: #000;
-  font: 400 calc(14px * var(--type, 1)) / 1.45 system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Inter, Arial, sans-serif;
+  /* The work's own mono, like its typed words. */
+  font: 400 calc(13px * var(--type, 1)) / 1.5 var(--font-mono);
 }
 
 .meanings dt {

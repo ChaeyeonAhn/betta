@@ -21,7 +21,6 @@
 // while the room looks at its cards.
 // Positions live in refs shared by the WebGL tank and the screen-space tags.
 
-import { Hint } from "@/app/_components/Hint";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import { type Group, MathUtils } from "three";
@@ -58,8 +57,6 @@ const MARGIN = 16;
 /** The soft wall's reach (projected px) inside that limit: wandering, and steered. */
 const EDGE = 80;
 const STEERED_EDGE = 14;
-/** The drag icon (steer with a finger on the phone) shows this long after the tank opens (or a new betta joins it). */
-const HINT_MS = 8000;
 const SIMILAR = 0.7; // genomeDistance below this = "like me"
 /** A collision throws both fish apart this fast (px/s); it dies away at KNOCK_DECAY per second. */
 const KNOCK = 420;
@@ -98,13 +95,8 @@ export function Open({ players, gridSize, socket, handoff, onReady }: {
   onReady?: () => void;
 }) {
   const bettas = players.filter((p) => p.genome);
-  const steering = useSteering(bettas);
-  const [hinting, setHinting] = useState(true);
-  useEffect(() => {
-    setHinting(true);
-    const timer = setTimeout(() => setHinting(false), HINT_MS);
-    return () => clearTimeout(timer);
-  }, [bettas.length]);
+  // Re-renders as each phone turns into its card (for the replay below). No hint icon in the open tank.
+  useSteering(bettas);
   const [opening] = useState(() => createGridLayout(gridSize));
   const fish = useRef(new Map<string, Fish>());
   const els = useRef(new Map<string, HTMLDivElement>());
@@ -367,7 +359,6 @@ export function Open({ players, gridSize, socket, handoff, onReady }: {
 
       <div ref={bubbleLayer} className={styles.bubbles} />
 
-      {steering && hinting && <Hint kind="drag" size={64} className={styles.hint} />}
     </section>
   );
 }

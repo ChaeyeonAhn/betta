@@ -67,9 +67,3 @@
   pointer-events: none;
 }
 
-.consoleHint {
-  position: absolute;
-  left: 50%;
-  bottom: calc(40px + env(safe-area-inset-bottom));
-  transform: translateX(-50%);
-}

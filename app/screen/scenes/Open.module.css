@@ -24,13 +24,6 @@
   visibility: hidden;
 }
 
-.hint {
-  position: absolute;
-  bottom: 18px;
-  left: 50%;
-  transform: translateX(-50%);
-}
-
 /* Meeting bubbles (meetBubbles.ts): a clear sphere, white rim, a highlight, the icons inside. */
 .bubbles {
   position: absolute;
