@@ -174,8 +174,8 @@ export function thud(index: number, last = false) {
 
 /**
  * The camera pulling back over the filling grid: like sea wind rushing past.
- * Pink noise through a band-pass that sweeps from a hiss down to a rush, and
- * brown noise under it for the swell, rising over the first third of
+ * Pink noise through a band-pass that sweeps down from a rush to a murmur,
+ * low-passed so it stays muffled, and brown noise under it for the swell, all quiet, rising over the first third of
  * `seconds` and dying away over the rest. Built for the one call and dropped after.
  */
 export function whoosh(seconds = 9) {
@@ -183,22 +183,24 @@ export function whoosh(seconds = 9) {
     const end = now + seconds;
     const peak = now + seconds * 0.3;
     const air = new Tone.Gain(0).connect(room);
-    const band = new Tone.Filter({ type: "bandpass", frequency: 3200, Q: 0.8 }).connect(air);
+    // Low-passed on top of the band, so it is a muffled rush, never a hiss.
+    const dull = new Tone.Filter({ type: "lowpass", frequency: 900, Q: 0.4 }).connect(air);
+    const band = new Tone.Filter({ type: "bandpass", frequency: 1500, Q: 0.7 }).connect(dull);
     const hiss = new Tone.Noise("pink").connect(band);
-    band.frequency.setValueAtTime(3200, now);
-    band.frequency.exponentialRampToValueAtTime(420, end);
+    band.frequency.setValueAtTime(1500, now);
+    band.frequency.exponentialRampToValueAtTime(260, end);
     air.gain.setValueAtTime(0, now);
-    air.gain.linearRampToValueAtTime(0.32, peak);
+    air.gain.linearRampToValueAtTime(0.064, peak);
     air.gain.exponentialRampToValueAtTime(0.001, end);
     const body = new Tone.Gain(0).connect(room);
-    const low = new Tone.Filter({ type: "lowpass", frequency: 320, Q: 0.5 }).connect(body);
+    const low = new Tone.Filter({ type: "lowpass", frequency: 240, Q: 0.5 }).connect(body);
     const rush = new Tone.Noise("brown").connect(low);
     body.gain.setValueAtTime(0, now);
-    body.gain.linearRampToValueAtTime(0.45, now + seconds * 0.38);
+    body.gain.linearRampToValueAtTime(0.09, now + seconds * 0.38);
     body.gain.exponentialRampToValueAtTime(0.001, end);
     hiss.start(now).stop(end + 0.1);
     rush.start(now).stop(end + 0.1);
-    setTimeout(() => [hiss, band, air, rush, low, body].forEach((node) => node.dispose()), (seconds + 1.5) * 1000);
+    setTimeout(() => [hiss, band, dull, air, rush, low, body].forEach((node) => node.dispose()), (seconds + 1.5) * 1000);
   });
 }
 
