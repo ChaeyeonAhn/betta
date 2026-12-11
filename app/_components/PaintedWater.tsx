@@ -194,18 +194,20 @@ function EntryWater({ entry, floaters }: { entry: WaterEntry; floaters?: readonl
 
 type BackdropProps = {
   look?: () => number;
+  /** The open deep (no floor), as around a cell, instead of the seabed. */
+  deep?: boolean;
   entry?: WaterEntry;
   /** Entry only: one person icon per player floats on the pool (null until the first snapshot). */
   floaters?: readonly Floater[] | null;
 };
 
-export function WaterBackdrop({ look, entry, floaters }: BackdropProps = {}) {
+export function WaterBackdrop({ look, deep = false, entry, floaters }: BackdropProps = {}) {
   return (
     <BettaVisual fallback={null}>
       <Canvas aria-hidden dpr={1} frameloop="demand" resize={{ offsetSize: true }}
         gl={{ antialias: false, alpha: !!entry }}
         style={{ position: "absolute", inset: 0, zIndex: -1, pointerEvents: "none" }}>
-        {entry ? <EntryWater entry={entry} floaters={floaters} /> : <PaintedWater look={look} />}
+        {entry ? <EntryWater entry={entry} floaters={floaters} /> : <PaintedWater look={look} variant={deep ? "deep" : "seabed"} />}
         <WaterAnimation steered={!!look} />
       </Canvas>
     </BettaVisual>

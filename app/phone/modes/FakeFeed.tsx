@@ -68,17 +68,18 @@ function readEvents(storageKey: string, roundId: string): FeedEvent[] {
 /** "you're all caught up!" stands alone this long before the feed leaves for the water. */
 const EXIT_LEAD_MS = 1500;
 /** The flip (CSS, FakeFeed.module.css flipBack) takes this long. */
-const FLIP_MS = 2400;
+const FLIP_MS = 1200;
 const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /**
  * The way out once the feed is over: "caught" (the box alone), "leaving" (the
- * room's FeedExit: flip or cube, with the water behind), then "gone" (only the
- * water, until the phone hands over to its cell).
+ * room's FeedExit: flip or cube, with the deep water behind), then "gone": the
+ * water clears to the visitor's cell waiting under the feed (`under`; Phone),
+ * or stays, for a visitor without one.
  */
 type ExitPhase = "none" | "caught" | "leaving" | "gone";
 
-export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, diveFrom = 0, feedExit = "flip", clockOffset, done, connected }: {
+export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, diveFrom = 0, feedExit = "flip", under = false, clockOffset, done, connected }: {
   send: Send;
   roundId: string;
   storageKey: string;
@@ -89,6 +90,8 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
   diveFrom?: number;
   /** How the feed gives way to the water once it is over (the room's setting). */
   feedExit?: FeedExit;
+  /** The visitor's cell is already drawn under the feed: once out, the water clears to it. */
+  under?: boolean;
   clockOffset: number;
   done: boolean;
   connected: boolean;
@@ -338,9 +341,9 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
   const cardContent = active && card ? personalize(card.notice, ownName).card : undefined;
 
   return (
-    <div className={styles.root} data-exit={reducedMotion() ? "fade" : feedExit} data-phase={exit}>
-      {/* Behind the app from the moment it is over: the water it leaves for. */}
-      {exit !== "none" && <div className={styles.water}><WaterBackdrop /></div>}
+    <div className={styles.root} data-exit={reducedMotion() ? "fade" : feedExit} data-phase={exit} data-under={under}>
+      {/* Behind the app from the moment it is over: the deep water it leaves for. */}
+      {exit !== "none" && <div className={styles.water}><WaterBackdrop deep /></div>}
       <div className={styles.screen}>
       <section
         className={styles.app}
@@ -436,7 +439,7 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
       {/* The moment the 45 seconds are up (before the server has even heard), until the phone goes dark. */}
       {(over || done) && <WakeModal kind="caught" />}
       </div>
-      {feedExit === "cube" && exit === "leaving" && caughtBox && !reducedMotion() && <CubeExit from={leftAt} box={caughtBox} />}
+      {feedExit === "cube" && (exit === "leaving" || exit === "gone") && caughtBox && !reducedMotion() && <CubeExit from={leftAt} box={caughtBox} />}
     </div>
   );
 }

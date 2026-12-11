@@ -130,7 +130,7 @@ export function Cell({ state, me, slot, clockOffset, locked, onPush, onLook }: {
 
   return (
     <main className={styles.root} {...handlers}>
-      <BettaVisual fallback={<WaterBackdrop />}>
+      <BettaVisual fallback={<WaterBackdrop deep />}>
         <GridTank
           players={bettas}
           layout={layout}

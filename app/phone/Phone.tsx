@@ -68,11 +68,10 @@ function PhoneView({ room, socketUrl }: { room: string; socketUrl: string | null
     return () => { connection.off("met", onMet); };
   }, [hello, socket, socketUrl]);
   const cardDue = useAfter(me?.openUntil ?? null);
-  // As the feed ends: "you're all caught up!", then dark, then the betta shows here and on the projection at once.
+  // As the feed ends: "you're all caught up!", the way out to the water (FakeFeed), and the cell under it;
+  // the betta shows here and on the projection at once (revealAt).
   const revealAt = me?.revealAt == null ? null : me.revealAt - clockOffset;
   const darkened = useAfter(revealAt === null ? null : revealAt - DARK_MS);
-  const revealed = useAfter(revealAt);
-  const settled = useAfter(revealAt === null ? null : revealAt + VEIL_FADE_MS);
   // The adult forming here and on the projection at once; then, after open, the card. Each rings once, as it happens.
   const grownAt = revealAt === null ? null : revealAt + GROW_MS;
   const grown = useAfter(grownAt);
@@ -96,24 +95,20 @@ function PhoneView({ room, socketUrl }: { room: string; socketUrl: string | null
   if (!me || !state) return <Connecting />;
 
   const waiting = state.stage === "input" || state.stage === "born";
-  // Done: the feed stays under "you're all caught up!" and leaves for the water (FakeFeed shows it);
-  // the water stays over the cell until the betta shows, then clears.
-  if (waiting && me.done && darkened) {
-    const veil = settled ? null : (
-      <div className={styles.waterVeil} data-gone={revealed} style={{ transitionDuration: `${VEIL_FADE_MS}ms` }}>
-        <WaterBackdrop />
-      </div>
-    );
-    // Without a seat there is no cell to show: the water, until the grid.
-    return <>{me.slot === null || !me.genome
-      ? <LookAround />
-      : <Cell state={state} me={me} slot={me.slot} clockOffset={clockOffset} locked
-          onPush={() => {}} onLook={() => {}} />}{veil}</>;
-  }
+  // Done: the feed stays under "you're all caught up!" and leaves for the water
+  // (FakeFeed), with the cell already waiting under it, so the cube's wire
+  // lands on the cell's own and the water clears to it. The betta shows at revealAt.
+  const cellUnder = waiting && me.done && me.slot !== null && me.genome
+    ? <Cell key="cell" state={state} me={me} slot={me.slot} clockOffset={clockOffset} locked
+        onPush={() => {}} onLook={() => {}} />
+    : null;
+  // Without a seat there is no cell to show: the water, until the grid.
+  if (waiting && me.done && darkened) return <>{cellUnder ?? <LookAround />}</>;
 
   // Late arrivals do their own feed even after the shared round has advanced.
   if (me.phase === "input" || waiting) {
-    return (
+    return (<>
+      {cellUnder}
       <FakeFeed
         key={`${state.roundId}:${me.id}`}
         storageKey={`betta-feed:${state.room}:${me.id}`}
@@ -122,12 +117,13 @@ function PhoneView({ room, socketUrl }: { room: string; socketUrl: string | null
         called={called}
         diveFrom={state.stage === "input" ? state.stageAt - clockOffset : 0}
         feedExit={state.feedExit}
+        under={!!cellUnder}
         clockOffset={clockOffset}
         done={me.done}
         connected={connected}
         send={sendFeed}
       />
-    );
+    </>);
   }
 
   if (!connected) return <Connecting />;
@@ -162,9 +158,6 @@ function PhoneView({ room, socketUrl }: { room: string; socketUrl: string | null
   // The lobby, and any moment in between: just the water to look around in.
   return <LookAround />;
 }
-
-/** The water over the cell clears this fast once the betta shows. */
-const VEIL_FADE_MS = 1200;
 
 const CONNECTING = "connecting to the tank";
 /** Each round of the loader: typed, held, faded, then typed again. */

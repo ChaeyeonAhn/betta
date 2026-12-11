@@ -210,13 +210,27 @@
   outline-offset: 3px;
 }
 
-/* The way out once the feed is over (FakeFeed's exit phase). The water waits
-   behind the app; the app (and its "caught up" box) leaves by the room's FeedExit. */
+/* The way out once the feed is over (FakeFeed's exit phase). The deep water
+   waits behind the app; the app (and its "caught up" box) leaves by the room's
+   FeedExit. With the cell drawn under the feed, the water then clears to it. */
 .water {
   position: absolute;
   inset: 0;
   isolation: isolate;
   background: var(--water-paper);
+  transition: opacity 450ms ease-out;
+}
+
+.root[data-under="true"]:is([data-phase="leaving"], [data-phase="gone"]) {
+  background: transparent;
+}
+
+.root[data-under="true"][data-phase="gone"] {
+  pointer-events: none;
+}
+
+.root[data-under="true"][data-phase="gone"] .water {
+  opacity: 0;
 }
 
 .screen {
@@ -231,7 +245,7 @@
 
 /* flip: the whole phone screen tips over backwards on its bottom edge. */
 .root[data-exit="flip"][data-phase="leaving"] .screen {
-  animation: flipBack 2400ms cubic-bezier(0.5, 0, 0.75, 0.35) forwards;
+  animation: flipBack 1200ms cubic-bezier(0.5, 0, 0.75, 0.35) forwards;
 }
 
 @keyframes flipBack {
@@ -239,10 +253,10 @@
   to { transform: perspective(1100px) rotateX(90deg); filter: brightness(0.3); }
 }
 
-/* cube: the box's words go at once, its outline becomes the cube (CubeExit),
-   and the feed fades into the water as the phone moves in. */
+/* cube: the box's words go at once, its outline becomes the cell (CubeExit),
+   and the feed is gone to the deep water at once. */
 .root[data-exit="cube"][data-phase="leaving"] .screen {
-  animation: fadeOut 2000ms ease-in 300ms forwards;
+  animation: fadeOut 400ms ease-out forwards;
 }
 
 .root[data-exit="cube"][data-phase="leaving"] .screen [data-kind="caught"] > div {
@@ -267,13 +281,25 @@
   pointer-events: none;
 }
 
+/* The same lines as the cell's own (GridTank's VisitorCell): the front frame, then the depth. */
 .cubeExit line {
-  stroke: #fff;
-  stroke-width: 1.5;
+  stroke: #97a9c8;
+  stroke-width: 1.15;
+  stroke-opacity: 0.8;
   stroke-linecap: round;
-  vector-effect: non-scaling-stroke;
 }
 
-.cubeExit line[data-back="true"] {
-  stroke-opacity: 0.6;
+.cubeExit line[data-face="front"] {
+  stroke: #f5e4dd;
+  stroke-width: 1.6;
+  stroke-opacity: 1;
+}
+
+/* Once the cell shows under it, the wire hands over to the cell's own. */
+.cubeExit {
+  transition: opacity 600ms ease-out 150ms;
+}
+
+.root[data-under="true"][data-phase="gone"] .cubeExit {
+  opacity: 0;
 }

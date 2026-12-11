@@ -680,6 +680,17 @@ function OutsideCamera({ slot, side }: { slot: { x: number; y: number }; side: n
   return null;
 }
 
+/** The phone's camera waiting outside its cell: its vertical field of view (deg). */
+export const OUTSIDE_FOV = 64;
+
+/**
+ * How far (in sides) that camera waits in front of the glass: far enough back
+ * that the whole cell (and its glow) fits a portrait screen. CubeExit lands on this view.
+ */
+export function outsideDistance(aspect: number) {
+  return Math.max(1.45, 0.64 / (Math.tan((OUTSIDE_FOV / 2) * rad) * Math.min(1, aspect)));
+}
+
 /**
  * The phone's camera, inside its cell. It faces out of the grid (+z),
  * so turning right looks toward −x: the cells to the visitor's left on the
@@ -712,17 +723,15 @@ function PovCamera({ center, side, look, enterAt }: {
     };
     if (t < 1) {
       settled.current = false;
-      // Outside, far enough back that the whole cell (and its glow) fits a portrait screen;
-      // through the glass to the middle; then turn round, toward the back.
+      // Outside (outsideDistance); through the glass to the middle; then turn round, toward the back.
       const aspect = camera instanceof PerspectiveCamera ? camera.aspect : 1;
-      const fit = (side * 0.64) / (Math.tan(32 * rad) * Math.min(1, aspect));
-      const outside = cz + side / 2 + Math.max(side * 1.45, fit);
+      const outside = cz + side / 2 + side * outsideDistance(aspect);
       const middle = cz + side * 0.1;
       const swim = smooth(Math.min(1, Math.max(0, t / 0.6)));
       const turn = smooth(Math.min(1, Math.max(0, (t - 0.6) / 0.4)));
       camera.position.set(cx, cy, MathUtils.lerp(MathUtils.lerp(outside, middle, swim), cz - side * 0.25, turn));
       camera.rotation.set(0, Math.PI * turn, 0, "YXZ");
-      lens(MathUtils.lerp(MathUtils.lerp(64, 72, swim), 80, turn));
+      lens(MathUtils.lerp(MathUtils.lerp(OUTSIDE_FOV, 72, swim), 80, turn));
       return;
     }
     lens(80);
