@@ -12,8 +12,8 @@ type Options = {
 };
 
 /**
- * Loops `src` while `playing`, fading in and out. Shared by the projection's
- * tank hum (useAmbience) and the phone's feed.
+ * Loops `src` while `playing`, fading in and out. Used for the projection's
+ * tank hum (useAmbience); the phone plays no background loop.
  *
  * Plays through Web Audio, not <audio loop>, so the loop has no gap. An MP3 may
  * still carry the encoder's leading silence after decoding, so the loop starts at
