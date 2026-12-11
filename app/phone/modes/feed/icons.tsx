@@ -34,12 +34,6 @@ export const PlusSquareIcon = (p: Props) => (
   <Svg {...p}><rect x="3" y="3" width="18" height="18" rx="5" /><path d="M12 7.5 V 16.5 M 7.5 12 H 16.5" /></Svg>
 );
 /** Direct messages: a speech bubble with a zigzag through it. */
-export const DirectIcon = (p: Props) => (
-  <Svg {...p}>
-    <path d="M12 2.8 C 6.6 2.8 2.8 6.6 2.8 11.4 C 2.8 14 3.9 16.2 5.8 17.7 V 21.2 L 9 19.5 C 9.9 19.8 10.9 19.9 12 19.9 C 17.4 19.9 21.2 16.1 21.2 11.4 C 21.2 6.6 17.4 2.8 12 2.8 Z" />
-    <path d="M7.2 13.6 L 10.4 10.2 L 13 12.4 L 16.8 9.2" />
-  </Svg>
-);
 /**
  * Bettagram's own mark, for its push notifications: deep water, one cell of
  * the work's grid as a neon wireframe cube (its hidden edges faint), and a

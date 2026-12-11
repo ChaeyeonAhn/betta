@@ -2,14 +2,13 @@
 
 // The photo app's frame around the feed (Bettagram, in the manner of a real
 // one, dark mode): the top bar with its wordmark, the stories row, and the
-// round faces they use. No tab bar: only what does something is drawn. The top
-// bar's + is the post (it counts); ♡ and messages answer a tap with the feed's
-// bubble (onTap).
+// round faces they use. No tab bar, no ♡ or messages: only what does something
+// is drawn. The top bar's + is the post (it counts).
 
 import Image from "next/image";
 import { Grand_Hotel } from "next/font/google";
 import { AUTHORS, authorPhoto } from "./fakeCounts";
-import { DirectIcon, HeartIcon, PlusSquareIcon } from "./icons";
+import { PlusSquareIcon } from "./icons";
 import styles from "./Insta.module.css";
 
 const wordmark = Grand_Hotel({ weight: "400", subsets: ["latin"] });
@@ -31,21 +30,13 @@ export function OwnAvatar({ name, size }: { name: string; size: number }) {
   );
 }
 
-export function TopBar({ onPost, onTap }: { onPost: () => void; onTap: () => void }) {
+export function TopBar({ onPost }: { onPost: () => void }) {
   return (
     <header className={styles.topBar}>
       <span className={`${styles.wordmark} ${wordmark.className}`}>Bettagram</span>
       <div className={styles.topIcons}>
         <button className={styles.iconButton} aria-label="New post" onClick={onPost}>
           <PlusSquareIcon size={26} />
-        </button>
-        <button className={styles.iconButton} aria-label="Activity" onClick={onTap}>
-          <HeartIcon size={26} />
-          <span className={styles.dot} />
-        </button>
-        <button className={styles.iconButton} aria-label="Messages" onClick={onTap}>
-          <DirectIcon size={26} />
-          <span className={styles.badge}>3</span>
         </button>
       </div>
     </header>

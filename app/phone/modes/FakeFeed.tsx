@@ -350,7 +350,7 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
         inert={!active}
         onPointerDownCapture={(event) => { tapX.current = event.clientX; }}
       >
-        <TopBar onPost={newPost} onTap={pop} />
+        <TopBar onPost={newPost} />
         <main
           ref={scrollRef}
           className={styles.feed}
