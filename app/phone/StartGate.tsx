@@ -1,7 +1,7 @@
 "use client";
 
 // The phone's first screen, before it joins: the seabed's deep water behind
-// one box of instructions at a time, left-aligned, white on black.
+// one box of instructions at a time, centred, white on black.
 //   1. "Turn on your sound." and Done: that tap unlocks the page's audio (with a
 //      silent note, so iOS lets it play, and a silent looping clip, so iOS's
 //      ringer switch doesn't mute it) and plays one bubble, so the visitor

@@ -17,18 +17,19 @@
   opacity: 0;
 }
 
-/* Instructions, so written as such: mono, white on one black box, left-aligned, numbered steps and a ※ note. */
+/* Instructions, one step at a time: mono, white on a black box, centred, the step numbered, a ※ note. */
 .box {
   display: grid;
   gap: 10px;
-  width: min(330px, calc(100vw - 40px));
+  width: min(350px, calc(100vw - 32px));
   margin: 0;
   padding: 16px 18px;
   border: 1px solid #fff;
   background: #000;
   color: #fff;
   font: 400 calc(14px * var(--type, 1)) / 1.4 var(--font-mono);
-  text-align: left;
+  text-align: center;
+  text-wrap: balance;
 }
 
 .box ol {
@@ -45,11 +46,10 @@
   counter-reset: step 1;
 }
 
-/* Each line hangs off its mark: the step's number, or the note's ※. */
-.box li,
-.note {
-  display: grid;
-  grid-template-columns: 1.4em 1fr;
+/* Each line starts with its mark: the step's number, or the note's ※. */
+.box li::before,
+.note::before {
+  margin-right: 0.6em;
 }
 
 .box li {
@@ -68,9 +68,9 @@
   content: "※";
 }
 
-/* Done / Tap: the only way on, at the box's end, like the name dialog's ok. */
+/* Done / Tap: the only way on, centred under the words. */
 .button {
-  justify-self: end;
+  justify-self: center;
   min-width: 88px;
   min-height: 44px;
   margin-top: 4px;
