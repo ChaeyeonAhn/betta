@@ -2,25 +2,23 @@
 
 // First screen on the phone: no words, just the water. Turning the phone left
 // or right pans across the same panorama the projection shows, and every few
-// seconds a small phone icon rocks side to side as the only hint. On an iPhone
-// that hasn't granted motion access yet, a tapping finger comes first: the tap
-// is what lets iOS ask.
+// seconds a small phone icon rocks side to side as the only hint (no tapping
+// finger: on an iPhone without motion access a tap still lets iOS ask).
 
 import { Hint } from "@/app/_components/Hint";
 import { WaterBackdrop } from "@/app/_components/PaintedWater";
 import styles from "./LookAround.module.css";
 import { useDeviceLook } from "./useDeviceLook";
-import { motionAsked } from "./motion";
 
 /** Degrees of turn from where the visitor started to the panorama's edge. */
 const RANGE = 45;
 
 export function LookAround() {
-  const { look, handlers, needsTap } = useDeviceLook({ clampYaw: RANGE });
+  const { look, handlers } = useDeviceLook({ clampYaw: RANGE });
   return (
     <main className={styles.root} {...handlers}>
       <WaterBackdrop look={() => look.current.yaw / RANGE} />
-      <Hint kind={needsTap && !motionAsked() ? "tap" : "turn"} />
+      <Hint kind="turn" />
     </main>
   );
 }

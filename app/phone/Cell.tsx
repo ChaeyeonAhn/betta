@@ -18,7 +18,6 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Hint } from "@/app/_components/Hint";
-import { motionAsked } from "./motion";
 import { WaterBackdrop } from "@/app/_components/PaintedWater";
 import { BettaVisual } from "@/app/screen/scenes/BettaCanvas";
 import { createGridLayout } from "@/app/screen/scenes/gridLayout";
@@ -84,7 +83,7 @@ export function Cell({ state, me, slot, clockOffset, locked, onPush, onLook }: {
     onPush();
     navigator.vibrate?.(8); // Android only; iOS Safari ignores it
   };
-  const { look, handlers, needsTap, recenter } = useDeviceLook({ onTap: tappable ? push : undefined });
+  const { look, handlers, recenter } = useDeviceLook({ onTap: tappable ? push : undefined });
   useShake(push, tappable);
   useTurnBubbles(look);
 
@@ -121,9 +120,9 @@ export function Cell({ state, me, slot, clockOffset, locked, onPush, onLook }: {
     stirred.current = me.stirred;
   }, [me.stirred]);
 
-  // An icon only while the room is asked to look around (tap first, if the sensor needs it).
+  // An icon only while the room is asked to look around (never a tapping finger).
   // Breaking out gets no nudge: tapping, shaking and looking around all push.
-  const hint = inside && beat === "look" ? (needsTap && !motionAsked() ? "tap" : "turn") : null;
+  const hint = inside && beat === "look" ? "turn" : null;
 
   // My own glass: it breaks at TAPS_PER_PLAYER, from my taps and anyone helping.
   const share = Math.min(1, me.effort / TAPS_PER_PLAYER);
