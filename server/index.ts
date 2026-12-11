@@ -31,6 +31,8 @@ import {
   TAPS_PER_PLAYER,
   STAGES,
   FEED_EXITS,
+  BLANK_GENOME,
+  REVEAL_GLOW_MS,
   type AdminCommand,
   type ClientToServer,
   type FeedEvent,
@@ -53,8 +55,8 @@ const PORT = Number(process.env.PORT) || 4000;
 const ROOM = process.env.ROOM || DEFAULT_ROOM;
 /** Unset = anyone on the screen route may send admin commands (fine on a local network). */
 const ADMIN_KEY = process.env.ADMIN_KEY || "";
-/** A disconnected player's betta fades and is removed after this long. */
-const FADE_MS = 3 * 60_000;
+/** A disconnected player's betta fades and leaves the room after this long (kept in `departed` until the round resets). */
+const FADE_MS = Number(process.env.FADE_MS) || 3 * 60_000;
 const BROADCAST_MS = 100;
 /** Let the final in-flight batch land without extending the creation clock. */
 const FEED_GRACE_MS = 750;
@@ -115,7 +117,12 @@ const session = {
   wake: null as Omit<Wake, "pressure"> | null,
   /** The phones' way out of the feed (setup panel); a reset keeps it. */
   feedExit: "flip" as FeedExit,
+  /** Players gone longer than FADE_MS: off the projection, but their betta waits for them until the round resets. */
+  departed: new Map<string, Player>(),
 };
+
+/** From `born` on, the room is past the feed: nobody scrolls one any more. */
+const pastFeed = (stage: Stage) => stage === "born" || stage === "grid" || stage === "open";
 
 /** Players who have a betta: the ones who can push walls and swim. */
 const withGenome = () => [...session.players.values()].filter((p) => p.genome);
@@ -241,16 +248,28 @@ function release(player: Player) {
   reserveSeat(player);
 }
 
-function finishFeed(player: Player) {
+function finishFeed(player: Player, grown = false) {
   if (player.feedDone) return;
   player.feedDone = true;
   // The phone says it's all caught up, goes dark, then the betta shows here and there at once.
-  player.revealAt = Date.now() + CAUGHT_MS + DARK_MS;
-  setGenome(player, genomeFromFeed(player.feed));
+  // Settled after the feed (`grown`): already an adult, its reveal long past.
+  player.revealAt = grown ? Date.now() - GROW_MS - REVEAL_GLOW_MS : Date.now() + CAUGHT_MS + DARK_MS;
+  setGenome(player, player.feed.length || player.feedStartedAt !== null ? genomeFromFeed(player.feed) : BLANK_GENOME);
   player.feedStats = feedStats(player.feed);
   release(player);
   player.phase = session.stage === "open" ? "free" : "caged";
   scheduleBroadcast();
+}
+
+/**
+ * Past the feed, a visitor without a betta gets one now, grown: from what they
+ * did in the feed so far, or blank (white) if they did none. So the room's
+ * pull back finds every betta an adult, and anyone who comes in later joins
+ * where the projection is.
+ */
+function settle(player: Player) {
+  if (player.genome || !pastFeed(session.stage)) return;
+  finishFeed(player, true);
 }
 
 const reactionFor: Partial<Record<FeedEvent["kind"], ReactionKind>> = {
@@ -277,6 +296,7 @@ function setStage(stage: Stage) {
   session.fillAt = null;
   session.wake = null;
   if (stage === "input") session.gridSize = Math.max(session.gridSize, session.players.size);
+  for (const player of session.players.values()) settle(player);
   // Everyone is grown: placeholders fill every other cell while the camera pulls back, then the full grid holds.
   if (stage === "born") {
     session.fillAt = Date.now();
@@ -327,6 +347,7 @@ function reset() {
     else session.players.set(id, { ...newPlayer(id), socketId: player.socketId });
   }
   session.gridSize = 0;
+  session.departed.clear();
   setStage("lobby");
 }
 
@@ -467,7 +488,16 @@ io.on("connection", (socket) => {
     socket.data.role = "phone";
     socket.data.playerId = hello.playerId;
     let player = session.players.get(hello.playerId);
-    if (!player) {
+    // Back after a long time away: the same betta, unless its seat went to someone else.
+    const returning = player ? undefined : session.departed.get(hello.playerId);
+    if (returning) {
+      session.departed.delete(returning.id);
+      if (returning.slot !== null && [...session.players.values()].some((p) => p.slot === returning.slot)) returning.slot = null;
+      returning.phase = returning.genome ? phaseForStage(session.stage) : session.stage === "lobby" ? "waiting" : "input";
+      session.players.set(returning.id, returning);
+      player = returning;
+      console.log(`↩ phone ${player.id.slice(0, 6)} (${session.players.size})`);
+    } else if (!player) {
       player = newPlayer(hello.playerId);
       // Joining after the group input has started: do the input alone.
       player.phase = session.stage === "lobby" ? "waiting" : "input";
@@ -479,6 +509,7 @@ io.on("connection", (socket) => {
     player.socketId = socket.id;
     player.lastSeen = Date.now();
     reserveSeat(player);
+    settle(player);
     socket.emit("state", snapshot());
     scheduleBroadcast();
   });
@@ -671,6 +702,7 @@ setInterval(() => {
   for (const [id, player] of session.players) {
     if (!player.socketId && now - player.lastSeen > FADE_MS) {
       session.players.delete(id);
+      session.departed.set(id, player);
       scheduleBroadcast();
     }
   }

@@ -15,7 +15,12 @@ export type Genome = {
   finLength: number; // 0–1 wanting to be seen
   boundary: number; // 0–1 personal space radius
   sociability: number; // 0–1 schooling tendency
+  /** No feed to grow it from (joined or came back after the feed, having done none): drawn white, like the wake's placeholder. */
+  blank?: true;
 };
+
+/** The betta of a visitor who did no feed: every axis in the middle, drawn white (`blank`). */
+export const BLANK_GENOME: Genome = { hue: 0, saturation: 0, finLength: 0.65, boundary: 0.5, sociability: 0.5, blank: true };
 
 /** What a post or notification is about. Each tag feeds one or two genome axes (lib/genome.ts). */
 export type FeedTag = "brag" | "mood" | "friend" | "stranger" | "self";
@@ -207,8 +212,9 @@ export const WAKE_BEAT_MS: Partial<Record<WakeBeat, number>> = {
   enter: 10_000,
   escape: ESCAPE_BREAK_MS,
 };
+/** `look` ends once LOOK_MIN_MS has passed and LOOK_PRESSURE of the room has cracked its glass; LOOK_MAX_MS only so a still room can't stall the show. */
 export const LOOK_MIN_MS = 16_000;
-export const LOOK_MAX_MS = 30_000;
+export const LOOK_MAX_MS = 90_000;
 export const LOOK_PRESSURE = 0.5;
 /** Degrees of looking around (yaw and pitch, summed) before a visitor's glass cracks, once they face it again. */
 export const LOOK_CRACK_DEG = 240;

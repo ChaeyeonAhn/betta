@@ -89,12 +89,14 @@ export function BettaModel({ genome, seed, size, followHeading = false, growth, 
     membrane.material.dispose();
   }, [skin, membrane]);
 
+  // A blank betta (no feed to grow it from) is drawn like the wake's placeholder.
+  const white = gray || !!genome.blank;
   useEffect(() => {
-    if (!gray) return;
+    if (!white) return;
     for (const { uniforms } of [skin, membrane]) uniforms.bettaGray.value = 1;
     eyeMaterial.color.copy(grayEye);
     eyeRimMaterial.color.copy(grayEyeRim);
-  }, [gray, skin, membrane, eyeMaterial, eyeRimMaterial]);
+  }, [white, skin, membrane, eyeMaterial, eyeRimMaterial]);
 
   useFrame(({ clock }, delta) => {
     if (!fish.current) return;
