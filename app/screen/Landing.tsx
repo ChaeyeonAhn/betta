@@ -12,12 +12,11 @@ export function Landing({ diving, onDiveEnd }: { diving: boolean; onDiveEnd: () 
     >
       <div className={styles.air} aria-hidden />
       <div className={styles.invitation}>
-        <h1>Betta</h1>
-        <p className={styles.line}>find your social media self</p>
-        <div className={styles.qrCard}>
-          <img src="/qr-code.svg" alt="QR code to join Betta on your phone" width={66} height={66} />
+        <div className={styles.card}>
+          <p className={styles.bar}>find your social media self</p>
+          <img src="/qr-code.svg" alt="QR code to join Betta on your phone" width={99} height={99} />
+          <p className={styles.bar}>scan with your phone to join</p>
         </div>
-        <p className={styles.scan}>scan with your phone to join</p>
       </div>
     </section>
   );
