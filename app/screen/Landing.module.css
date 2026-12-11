@@ -36,36 +36,48 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding-top: 113px;
+  padding-top: 78px;
   text-align: center;
 }
 
-/* One card (as laid out in Figma, "Betta landing"): a white card in a black border, the line
-   on a black bar at the top, the QR in the middle, "scan with your phone to join" on a black bar below. */
-.card {
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  align-items: center;
-  width: 285px;
-  height: 234px;
+.invitation h1 {
+  margin: 0;
+  border: 0;
+  padding: 7.2px 14px;
+  background: #000;
+  color: #fff;
+  font: 500 40px / 1 var(--font-mono);
+  white-space: nowrap;
+}
+
+/* One line under the title, in the work's typed box: white on black. */
+.line {
+  /* Closer to the title than the scan card is to it. */
+  margin: 15px 0 0;
+  padding: 7px 12px;
+  background: #000;
+  color: #fff;
+  font: 400 20px / 1.2 var(--font-mono);
+}
+
+/* The way in: "scan with your phone to join" over the QR, one white box in a black border. */
+.join {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  margin-top: 56px;
+  padding: 12px 16px 14px;
   border: 1px solid #000;
   background: #fff;
 }
 
-.bar {
-  align-self: stretch;
+.scan {
   margin: 0;
-  padding: 10px 0;
-  background: #000;
-  color: #fff;
-  font: 400 16px / 24px var(--font-mono);
-  text-align: center;
-  white-space: nowrap;
+  color: #000;
+  font: 400 20px / 1.2 var(--font-mono);
 }
 
-.card img {
+.join img {
   display: block;
   filter: brightness(0);
   image-rendering: pixelated;
@@ -85,7 +97,7 @@
   66%, 100% { opacity: 0; }
 }
 
-/* The card rises away and fades out as the camera goes down. */
+/* The title, its line and the scan card rise away and fade out as the camera goes down. */
 @keyframes invitationLift {
   0% { transform: translateY(0); opacity: 1; }
   45% { opacity: 0; }
