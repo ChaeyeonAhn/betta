@@ -35,7 +35,9 @@ import {
   type Material,
   MathUtils,
   type Mesh,
+  NotEqualStencilFunc,
   PerspectiveCamera,
+  ReplaceStencilOp,
   ShaderMaterial,
 } from "three";
 import { FILL_MS, TAPS_PER_PLAYER, type Genome, type ReactionKind } from "@/lib/protocol";
@@ -442,7 +444,11 @@ function VisitorCell({ player, x, y, side, reactions, inside, cracked, look, emp
   );
 }
 
-/** Neon on a cell's edges: a bright line inside wide faint ones, for the blur of a glow. */
+/**
+ * Neon on a cell's edges: a bright line inside wide faint ones, for the blur of a glow.
+ * Three edges meet at every corner, so each layer marks the stencil (its own
+ * value) and draws a pixel only once: the corners don't pile up into bright rings.
+ */
 const NEON_LAYERS: [width: number, opacity: number][] = [[2.5, 1], [8, 0.55], [18, 0.28], [34, 0.12]];
 
 function NeonFrame({ points, glow }: { points: Point[]; glow: Glow }) {
@@ -464,9 +470,10 @@ function NeonFrame({ points, glow }: { points: Point[]; glow: Glow }) {
   });
   return (
     <group ref={group} visible={false}>
-      {NEON_LAYERS.map(([width]) => (
+      {NEON_LAYERS.map(([width], i) => (
         <Line key={width} points={points} segments color={glow.color} lineWidth={width}
-          transparent opacity={0} depthWrite={false} toneMapped={false} />
+          transparent opacity={0} depthWrite={false} toneMapped={false}
+          stencilWrite stencilRef={i + 1} stencilFunc={NotEqualStencilFunc} stencilZPass={ReplaceStencilOp} />
       ))}
     </group>
   );

@@ -7,14 +7,16 @@
 //   tilt   a phone lying flat, its right edge then its top edge dipping, and a
 //          marble on its screen rolling that way: lay the phone flat and tilt it
 //   swipe  a finger sliding up under a chevron: swipe up to release
-//   drag   a finger pressed on the screen, sliding left and right between two
-//          chevrons: drag to steer
+//   drag   a finger pressed on the screen, sliding left and right, then up and
+//          down, the chevrons that way lighting as it goes: drag to steer
+//          (a taller icon, and a five-second loop)
 
 import styles from "./Hint.module.css";
 
 export function Hint({ kind, size = 72, className }: { kind: "turn" | "tap" | "steer" | "swipe" | "tilt" | "drag"; size?: number; className?: string }) {
   return (
-    <svg className={`${styles.hint} ${className ?? ""}`} style={{ width: size }} viewBox="0 0 64 48" aria-hidden>
+    <svg className={`${styles.hint} ${kind === "drag" ? styles.long : ""} ${className ?? ""}`} style={{ width: size }}
+      viewBox={kind === "drag" ? "0 0 64 60" : "0 0 64 48"} aria-hidden>
       {kind === "turn" && (
         <>
           <path className={`${styles.nudge} ${styles.left}`} d="M13 19 l-5 5 l5 5" />
@@ -44,11 +46,15 @@ export function Hint({ kind, size = 72, className }: { kind: "turn" | "tap" | "s
       )}
       {kind === "drag" && (
         <>
-          <path className={`${styles.nudge} ${styles.left}`} d="M13 9 l-5 5 l5 5" />
-          <path className={`${styles.nudge} ${styles.right}`} d="M51 9 l5 5 l-5 5" />
-          <g className={styles.drag}>
-            <circle className={styles.touch} cx="32" cy="14" r="4.5" />
-            <path d="M29 30 V15 a3 3 0 0 1 6 0 V27 l6.5 1.6 a3.2 3.2 0 0 1 2.4 3.6 L43 40 H30 L25.5 33.5 a2.4 2.4 0 0 1 3.5 -3.2 Z" />
+          <path className={styles.across} d="M13 15 l-5 5 l5 5" />
+          <path className={styles.across} d="M51 15 l5 5 l-5 5" />
+          <path className={styles.upDown} d="M27 7 l5 -5 l5 5" />
+          <path className={styles.upDown} d="M27 52 l5 5 l5 -5" />
+          <g transform="translate(0 6)">
+            <g className={styles.drag}>
+              <circle className={styles.touch} cx="32" cy="14" r="4.5" />
+              <path d="M29 30 V15 a3 3 0 0 1 6 0 V27 l6.5 1.6 a3.2 3.2 0 0 1 2.4 3.6 L43 40 H30 L25.5 33.5 a2.4 2.4 0 0 1 3.5 -3.2 Z" />
+            </g>
           </g>
         </>
       )}

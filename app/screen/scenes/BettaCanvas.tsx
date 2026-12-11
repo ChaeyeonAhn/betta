@@ -33,7 +33,8 @@ export function BettaCanvas({
     <Canvas
       aria-hidden
       dpr={dpr}
-      gl={gl}
+      // A stencil buffer, for the neon frames' layers (GridTank NeonFrame).
+      gl={{ stencil: true, ...gl }}
       style={{ position: "absolute", inset: 0, pointerEvents: "none" }}
       resize={{ offsetSize: true }}
       camera={{ position: [0, 0, distance], fov, near: 10, far: 6400 }}
