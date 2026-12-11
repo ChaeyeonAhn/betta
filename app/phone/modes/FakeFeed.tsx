@@ -39,7 +39,7 @@ const BANNERS: Banner[] = noticeSchedule(FEED_MS, NOTICES.length).map((at, i) =>
   at,
 }));
 /** Push banners shown at once; the rest are "+N more". */
-const SHOWN_BANNERS = 4;
+const SHOWN_BANNERS = 3;
 const ACTION_LABEL: Record<CardAction, string> = { like: "♡ Like", accept: "Accept", decline: "Decline", reply: "Reply" };
 
 function readComments(storageKey: string): Map<string, string> {
