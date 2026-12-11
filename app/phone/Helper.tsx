@@ -6,6 +6,8 @@
 // cracks it, with no icon asking for it.
 // Tilting the phone hard to a side (or swiping) moves to the nearest closed
 // cell that way; the server moves them on by itself when that cell breaks.
+// The camera swims there (GridTank OutsideCamera): first out of their own
+// broken cell, then from cell to cell; nothing swims in front of the glass.
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { WaterBackdrop } from "@/app/_components/PaintedWater";
@@ -124,7 +126,7 @@ export function Helper({ state, me, clockOffset = 0, onPush, onHelp }: {
       onPointerCancel={() => { touch.current = null; }}
     >
       <BettaVisual fallback={<WaterBackdrop />}>
-        {target !== null && <GridTank players={bettas} layout={layout} full outside={{ id: me.id, slot: target }}
+        {target !== null && <GridTank players={bettas} layout={layout} full outside={{ id: me.id, slot: target, from: me.slot }}
           escapeFrom={escapeFrom(state.stage === "grid" ? state.wake : null, clockOffset)} />}
       </BettaVisual>
       {ways.map((direction) => <div key={direction} className={helper.way} data-side={direction} />)}

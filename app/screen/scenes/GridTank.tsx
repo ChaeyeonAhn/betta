@@ -76,7 +76,8 @@ type Look = { yaw: number; pitch: number };
  */
 export type Pov = { slot: number; id: string; effort: number; look: RefObject<Look>; enterAt?: number | null };
 /** A visitor's phone once their betta is out: the camera faces the glass of the cell they help. */
-export type Outside = { id: string; slot: number };
+/** `from`: the visitor's own cell, which the camera swims out of first (none: it swims in from further off). */
+export type Outside = { id: string; slot: number; from?: number | null };
 
 const DEPTH_ROWS = 5;
 const Z_PITCH = 1.55;
@@ -314,7 +315,8 @@ export function GridTank({ players, layout, fillStart = null, full = false, pov,
         {!leaving && <PaintedWater variant={pov || outside ? "deep" : "seabed"} followCamera={!!pov} />}
         {pov && <PovCamera center={cubeCenter(stagePoint(slots[pov.slot].x, slots[pov.slot].y), side)} side={side}
           look={pov.look} enterAt={enterAt} />}
-        {outside && <OutsideCamera slot={slots[outside.slot]} side={side} />}
+        {outside && <OutsideCamera slot={slots[outside.slot]} side={side}
+          from={outside.from == null ? null : cubeCenter(stagePoint(slots[outside.from].x, slots[outside.from].y), side)} />}
         {!pov && !outside && <ProjectionCamera elapsed={elapsed} pullBack={!full} side={side} shake={shake} />}
         <fog attach="fog" args={[FOG, fogNear, endOfGrid]} />
         <LatticeLines geometry={grid.lines} elapsed={elapsed} cut={cut} built={built} />
@@ -333,10 +335,11 @@ export function GridTank({ players, layout, fillStart = null, full = false, pov,
             empty={leaving} />
         );
       })}
-      {escapeFrom !== null && escapeSlot !== undefined && escapeTarget !== undefined && (
+      {/* A phone helping from outside sees only the cells: nothing swimming in front of the glass it pushes. */}
+      {!outside && escapeFrom !== null && escapeSlot !== undefined && escapeTarget !== undefined && (
         <Escape from={escapeFrom} slot={escapeSlot} target={escapeTarget} layout={layout} leaving={leaving} />
       )}
-      {players.map((player) => player.broken && player.genome && player.id !== me && (
+      {!outside && players.map((player) => player.broken && player.genome && player.id !== me && (
         <FreeBetta key={player.id} player={player} genome={player.genome} layout={layout} leaving={leaving} handoff={handoff} />
       ))}
     </BettaCanvas>
@@ -661,28 +664,68 @@ function ProjectionCamera({ elapsed, pullBack, side, shake }: {
   return null;
 }
 
-/** The phone's camera once its betta is out: in front of the glass it is helping to break, easing to the next one. */
-function OutsideCamera({ slot, side }: { slot: { x: number; y: number }; side: number }) {
+/** The swim to a cell to help: out of one's own (s), to another (s), and in from afar with no cell of one's own (s). */
+const SWIM_OUT_S = 3.2;
+const SWIM_ON_S = 1.8;
+const SWIM_IN_S = 2.6;
+/** How far in front of the glass (sides) the swim passes, so the packed cells around show on the way. */
+const SWIM_BACK = 2.8;
+
+/**
+ * The phone's camera once its betta is out: in front of the glass it is
+ * helping to break. It gets there by swimming: the first time out of its own
+ * cell (`from`, where PovCamera left it, facing the room), through the broken
+ * glass, turning round to the grid and drawing back, across the water and in
+ * to the cell; later, from one cell to the next, back a little, across, in.
+ * Without a cell of its own it swims in from further off.
+ */
+function OutsideCamera({ slot, side, from }: { slot: { x: number; y: number }; side: number; from: Point | null }) {
   const camera = useThree((state) => state.camera);
-  const placed = useRef(false);
+  const swim = useRef<{ key: string; start: Point; yaw: number; fov: number; at: number; s: number } | null>(null);
   useEffect(() => {
     if (!(camera instanceof PerspectiveCamera)) return;
-    camera.fov = 64;
     camera.near = side * 0.05;
     camera.far = (DEPTH_ROWS * Z_PITCH + 6) * side;
     camera.updateProjectionMatrix();
   }, [camera, side]);
-  useFrame((_, delta) => {
+  useFrame(() => {
     const [x, y] = stagePoint(slot.x, slot.y);
     const z = side * 1.45;
-    const k = placed.current ? Math.min(1, delta * 3) : 1;
-    placed.current = true;
+    const key = `${x},${y}`;
+    const now = performance.now();
+    if (swim.current?.key !== key) {
+      const first = swim.current === null;
+      const fov = camera instanceof PerspectiveCamera ? camera.fov : OUTSIDE_FOV;
+      swim.current = first && from
+        ? { key, start: [from[0], from[1], from[2] - side * 0.25], yaw: Math.PI, fov: 80, at: now, s: SWIM_OUT_S }
+        : first
+          ? { key, start: [x, y, side * (SWIM_BACK + 3)], yaw: 0, fov: OUTSIDE_FOV, at: now, s: SWIM_IN_S }
+          : { key, start: [camera.position.x, camera.position.y, camera.position.z], yaw: camera.rotation.y, fov, at: now, s: SWIM_ON_S };
+    }
+    const { start, yaw, fov, at, s } = swim.current;
+    const t = Math.min(1, (now - at) / 1000 / s);
+    const k = smooth(t);
+    // A cubic through the water: back out to SWIM_BACK in front of the grid, across, then in to the glass.
+    const back = side * SWIM_BACK;
+    const u = 1 - k;
+    const along = (a: number, b: number, c: number, d: number) => u * u * u * a + 3 * u * u * k * b + 3 * u * k * k * c + k * k * k * d;
+    // A slow sway while it swims, gone by the time it arrives.
+    const sway = Math.sin(t * Math.PI) * side * 0.04;
     camera.position.set(
-      camera.position.x + (x - camera.position.x) * k,
-      camera.position.y + (y - camera.position.y) * k,
-      camera.position.z + (z - camera.position.z) * k,
+      along(start[0], start[0], x, x),
+      along(start[1], start[1], y, y) + Math.sin(t * Math.PI * 3) * sway,
+      along(start[2], Math.max(start[2], back), back, z),
     );
-    camera.rotation.set(0, 0, 0);
+    // Turned round from the room to the grid in the first part of the way out.
+    const turn = smooth(Math.min(1, t / 0.45));
+    camera.rotation.set(0, MathUtils.lerp(yaw, 0, turn), Math.sin(t * Math.PI * 2) * 0.03 * (1 - t), "YXZ");
+    if (camera instanceof PerspectiveCamera) {
+      const lens = MathUtils.lerp(fov, OUTSIDE_FOV, turn);
+      if (Math.abs(camera.fov - lens) > 0.01) {
+        camera.fov = lens;
+        camera.updateProjectionMatrix();
+      }
+    }
   });
   return null;
 }
