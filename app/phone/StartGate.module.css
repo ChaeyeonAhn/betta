@@ -18,7 +18,7 @@
   opacity: 0;
 }
 
-/* The work's words: mono, white on one black box, a line each, left-aligned. */
+/* Instructions, so written as such: mono, white on one black box, left-aligned, bullets and a ※ note. */
 .box {
   display: grid;
   gap: 10px;
@@ -32,6 +32,29 @@
   text-align: left;
 }
 
-.box p {
+.box ul {
+  display: grid;
+  gap: 8px;
   margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Each line hangs off its mark: the bullet, or the note's ※. */
+.box li,
+.note {
+  display: grid;
+  grid-template-columns: 1.4em 1fr;
+}
+
+.box li::before {
+  content: "•";
+}
+
+.note {
+  margin: 0;
+}
+
+.note::before {
+  content: "※";
 }

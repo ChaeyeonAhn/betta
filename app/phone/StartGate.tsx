@@ -1,8 +1,9 @@
 "use client";
 
 // The phone's first screen, before it joins: the seabed's deep water behind
-// one box of words, left-aligned, white on black: "turn on your sound.", "tap
-// the screen to dive in." and what to do when iOS asks for motion (tap Allow). That one tap unlocks the page's
+// one box of instructions, left-aligned, white on black: two bullets ("Turn on
+// your sound.", "Tap the screen to dive in.") and a ※ note on what to do when
+// iOS asks for motion (tap Allow). That one tap unlocks the page's
 // audio (with a silent note, so iOS lets it play, and a silent looping clip, so
 // iOS's ringer switch doesn't mute it), asks iOS for the motion
 // sensor, and only then joins the room, so the visitor's icon drops into the
@@ -35,9 +36,11 @@ export function StartGate({ onStart }: { onStart: () => void }) {
     <main className={styles.root} data-leaving={leaving} onClick={start}>
       <WaterBackdrop />
       <div className={styles.box}>
-        <p>turn on your sound.</p>
-        <p>tap the screen to dive in.</p>
-        <p>if your phone asks to use motion &amp; orientation, tap “Allow”.</p>
+        <ul>
+          <li>Turn on your sound.</li>
+          <li>Tap the screen to dive in.</li>
+        </ul>
+        <p className={styles.note}>If your phone asks to use motion &amp; orientation, tap “Allow”.</p>
       </div>
     </main>
   );
