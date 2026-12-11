@@ -2,12 +2,12 @@
 
 // Grid stage, once this visitor's cell has broken (or for a late visitor with
 // no cell): their betta is out, and they help the others break theirs. The
-// phone looks at one closed cell's glass from outside; a tap cracks it.
+// phone looks at one closed cell's glass from outside; a tap (or a shake)
+// cracks it, with no icon asking for it.
 // Tilting the phone hard to a side (or swiping) moves to the nearest closed
 // cell that way; the server moves them on by itself when that cell breaks.
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Hint } from "@/app/_components/Hint";
 import { WaterBackdrop } from "@/app/_components/PaintedWater";
 import { BettaVisual } from "@/app/screen/scenes/BettaCanvas";
 import { createGridLayout } from "@/app/screen/scenes/gridLayout";
@@ -16,6 +16,7 @@ import { escapeFrom } from "@/app/screen/scenes/wake";
 import { TAPS_PER_PLAYER, type PlayerView, type SessionState } from "@/lib/protocol";
 import styles from "./Cell.module.css";
 import helper from "./Helper.module.css";
+import { useShake } from "./useShake";
 import { useTilt } from "./useTilt";
 
 /** Tilt (of the full range) that moves to the next cell, and how level it has to come back before the next move. */
@@ -34,6 +35,10 @@ export function Helper({ state, me, clockOffset = 0, onPush, onHelp }: {
   onHelp: (slot: number) => void;
 }) {
   const layout = useMemo(() => createGridLayout(state.gridSize), [state.gridSize]);
+  useShake(() => {
+    onPush();
+    navigator.vibrate?.(8);
+  }, state.stage === "grid");
   const bettas = state.players.flatMap((player) =>
     player.slot !== null && player.slot < layout.slots.length
       ? [{ id: player.id, genome: player.genome, slot: player.slot, effort: player.effort, broken: player.broken, helping: player.helping }]
@@ -123,7 +128,6 @@ export function Helper({ state, me, clockOffset = 0, onPush, onHelp }: {
           escapeFrom={escapeFrom(state.stage === "grid" ? state.wake : null, clockOffset)} />}
       </BettaVisual>
       {ways.map((direction) => <div key={direction} className={helper.way} data-side={direction} />)}
-      <Hint kind="tap" size={64} className={styles.hint} />
       <div className={styles.gauge}>
         <div className={styles.fill} style={{ width: `${share * 100}%` }} />
       </div>

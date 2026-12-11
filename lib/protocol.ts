@@ -212,6 +212,8 @@ export const LOOK_MAX_MS = 30_000;
 export const LOOK_PRESSURE = 0.5;
 /** Degrees of looking around (yaw and pitch, summed) before a visitor's glass cracks, once they face it again. */
 export const LOOK_CRACK_DEG = 240;
+/** From `go`, every this many degrees of looking around (turning or dragging) pushes the visitor's own glass like one tap. */
+export const LOOK_PUSH_DEG = 60;
 /** The projection types its line one letter at a time. */
 export const WAKE_TYPE_DELAY_MS = 1200;
 export const WAKE_CHAR_MS = 190;

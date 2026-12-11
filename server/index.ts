@@ -21,6 +21,7 @@ import {
   FEED_MS,
   GRID_MS,
   LOOK_CRACK_DEG,
+  LOOK_PUSH_DEG,
   LOOK_MAX_MS,
   LOOK_MIN_MS,
   LOOK_PRESSURE,
@@ -88,6 +89,8 @@ type Player = {
   idleAt: number;
   /** Grid stage, wake: degrees looked around since `look` began, the last look, and whether it cracked the glass. */
   restless: number;
+  /** Degrees looked around since `go` not yet counted as a push (LOOK_PUSH_DEG each). */
+  lookPush: number;
   look: { yaw: number; pitch: number } | null;
   stirred: boolean;
   /** When the grown betta shows on the projection and the phone (protocol CAUGHT_MS). */
@@ -136,6 +139,7 @@ function newPlayer(id: string): Player {
     helping: null,
     idleAt: 0,
     restless: 0,
+    lookPush: 0,
     look: null,
     stirred: false,
     revealAt: null,
@@ -295,6 +299,7 @@ function setStage(stage: Stage) {
       player.broken = false;
       player.helping = null;
       player.restless = 0;
+      player.lookPush = 0;
       player.look = null;
       player.stirred = false;
       player.taps = 0;
@@ -516,19 +521,12 @@ io.on("connection", (socket) => {
     scheduleBroadcast();
   });
 
-  // A tap goes to the player's own glass, or, once they are out, to the cell they are helping.
+  // A tap (or a shake) goes to the player's own glass, or, once they are out, to the cell they are helping.
   socket.on("effort", ({ amount }) => {
     const player = playerOf(socket);
     if (!player || session.stage !== "grid" || !player.genome || session.wake?.beat !== "go") return;
     const taps = Math.min(3, Math.max(0, Math.round(Number(amount) || 0)));
-    if (!taps) return;
-    if (isFree(player) && cellAt(player.helping)?.broken !== false) player.helping = nearestClosed(player.slot);
-    const cell = isFree(player) ? cellAt(player.helping) : player;
-    if (!cell || cell.broken) return;
-    cell.effort += taps;
-    player.taps += taps;
-    if (cell.effort >= TAPS_PER_PLAYER) breakCell(cell);
-    scheduleBroadcast();
+    if (taps) pushGlass(player, taps);
   });
 
   socket.on("help", ({ slot }) => {
@@ -548,6 +546,16 @@ io.on("connection", (socket) => {
     const yaw = Number(look?.yaw), pitch = Number(look?.pitch);
     if (!Number.isFinite(yaw) || !Number.isFinite(pitch) || Math.abs(yaw) > 1e5 || Math.abs(pitch) > 90) return;
     const beat = session.wake?.beat;
+    // From `go`, looking around pushes the glass too: every LOOK_PUSH_DEG, one tap.
+    if (beat === "go" && player.look) {
+      const step = Math.abs(yaw - player.look.yaw) + Math.abs(pitch - player.look.pitch);
+      player.lookPush += Math.min(MAX_LOOK_STEP, step);
+      const taps = Math.floor(player.lookPush / LOOK_PUSH_DEG);
+      if (taps > 0) {
+        player.lookPush -= taps * LOOK_PUSH_DEG;
+        pushGlass(player, taps);
+      }
+    }
     if ((beat === "look" || beat === "escape") && !player.stirred) {
       if (player.look) {
         const step = Math.abs(yaw - player.look.yaw) + Math.abs(pitch - player.look.pitch);
@@ -605,6 +613,17 @@ io.on("connection", (socket) => {
     scheduleBroadcast();
   });
 });
+
+/** Push on a player's own glass, or, once they are out, the cell they are helping. */
+function pushGlass(player: Player, taps: number) {
+  if (isFree(player) && cellAt(player.helping)?.broken !== false) player.helping = nearestClosed(player.slot);
+  const cell = isFree(player) ? cellAt(player.helping) : player;
+  if (!cell || cell.broken) return;
+  cell.effort += taps;
+  player.taps += taps;
+  if (cell.effort >= TAPS_PER_PLAYER) breakCell(cell);
+  scheduleBroadcast();
+}
 
 // Grid stage: the shared push leaks away, and the walls come down on their own at the deadline.
 const TICK_MS = 250;

@@ -12,8 +12,9 @@
 // around at the cells beside, above and behind, the projection's own grid.
 // Where the phone looks goes to the projection (the cell shakes there), and
 // looking around long enough in the wake cracks the glass by itself. Once
-// `locked` lifts, a tap pushes on the front glass, which cracks; once it
-// breaks, the phone becomes the Helper.
+// `locked` lifts (go), a tap, a shake, or looking around (counted on the
+// server, LOOK_PUSH_DEG) pushes on the front glass, which cracks; nothing on
+// the screen says so. Once it breaks, the phone becomes the Helper.
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Hint } from "@/app/_components/Hint";
@@ -28,6 +29,7 @@ import { GROW_MS, REVEAL_GLOW_MS, TAPS_PER_PLAYER, WAKE_TEXT, wakeTypedAfter, ty
 import { crack } from "@/app/_components/chimes";
 import styles from "./Cell.module.css";
 import { useDeviceLook } from "./useDeviceLook";
+import { useShake } from "./useShake";
 import { useTurnBubbles } from "./useTurnBubbles";
 
 /** How often the look goes to the server, and how far it has to move to be sent. */
@@ -78,12 +80,12 @@ export function Cell({ state, me, slot, clockOffset, locked, onPush, onLook }: {
   const inside = useInside(enterAt);
 
   const tappable = walls && !locked;
-  const { look, handlers, needsTap, recenter } = useDeviceLook({
-    onTap: tappable ? () => {
-      onPush();
-      navigator.vibrate?.(8); // Android only; iOS Safari ignores it
-    } : undefined,
-  });
+  const push = () => {
+    onPush();
+    navigator.vibrate?.(8); // Android only; iOS Safari ignores it
+  };
+  const { look, handlers, needsTap, recenter } = useDeviceLook({ onTap: tappable ? push : undefined });
+  useShake(push, tappable);
   useTurnBubbles(look);
 
   // Having swum in and turned round, the visitor faces the room: that is straight ahead.
@@ -119,11 +121,9 @@ export function Cell({ state, me, slot, clockOffset, locked, onPush, onLook }: {
     stirred.current = me.stirred;
   }, [me.stirred]);
 
-  // An icon only when its action is due: turn while looking around (tap first, if the sensor needs it), tap once the glass takes taps.
-  const hint = !inside ? null
-    : tappable ? "tap"
-    : beat === "look" || beat === "escape" ? (needsTap && !motionAsked() ? "tap" : "turn")
-    : null;
+  // An icon only while the room is asked to look around (tap first, if the sensor needs it).
+  // Breaking out gets no nudge: tapping, shaking and looking around all push.
+  const hint = inside && beat === "look" ? (needsTap && !motionAsked() ? "tap" : "turn") : null;
 
   // My own glass: it breaks at TAPS_PER_PLAYER, from my taps and anyone helping.
   const share = Math.min(1, me.effort / TAPS_PER_PLAYER);

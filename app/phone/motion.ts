@@ -8,12 +8,14 @@ type Orientation = { requestPermission?: () => Promise<string> };
 
 let asked = false;
 
-/** Must run inside a tap. Resolves once answered (or at once where nothing needs asking). */
+/** Must run inside a tap. Resolves once answered (or at once where nothing needs asking). Orientation (looking around) and motion (shaking). */
 export function requestMotion(): Promise<void> {
   asked = true;
-  const Orientation = window.DeviceOrientationEvent as unknown as Orientation | undefined;
-  if (!Orientation?.requestPermission) return Promise.resolve();
-  return Orientation.requestPermission().then(() => {}, () => {});
+  const ask = (api: Orientation | undefined) => api?.requestPermission?.().then(() => {}, () => {}) ?? Promise.resolve();
+  return Promise.all([
+    ask(window.DeviceOrientationEvent as unknown as Orientation | undefined),
+    ask(window.DeviceMotionEvent as unknown as Orientation | undefined),
+  ]).then(() => {});
 }
 
 /**
