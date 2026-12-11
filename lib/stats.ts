@@ -84,16 +84,17 @@ export function followCounts(genome: Genome, stats: BettaStats, seed: string) {
 }
 
 /**
- * Bios as someone like that would write their own, not a description of them:
- * the line a person with that trait, leaning that way, puts on their profile.
+ * Bios as someone like that would write their own profile's intro, not a
+ * description of them: the self-label a person leaning that way puts up
+ * ("introvert diaries"), short, a little self-aware, one emoji.
  */
 const BIOS: Record<Axis, [high: string, low: string]> = {
-  warmth: ["text me. i always text back.", "seen at 2:14am."],
-  guard: ["close friends only.", "say hi, i don't bite :)"],
-  visibility: ["main character. you're welcome.", "here to watch, not to be watched."],
-  comparison: ["everyone's life looks better than mine.", "mostly offline. happy that way."],
-  contact: ["plans every night this week.", "do not disturb."],
-  drive: ["if it's a wall, i'll break it.", "comfy here. don't wake me."],
+  warmth: ["golden retriever energy. i always text back 🐶", "texts back in 3–5 business days 📵"],
+  guard: ["close friends only 🔒", "open book. say hi 👋"],
+  visibility: ["main character era ✨", "lurker since forever 👀"],
+  comparison: ["chronically online, chronically comparing 📱", "offline is the new online 🌿"],
+  contact: ["extrovert. people person. never home 🎉", "introvert diaries 📖"],
+  drive: ["gym, grind, repeat 💪", "professional napper 😴"],
 };
 
 /** One line for the profile, in the betta's own voice: its most marked trait, whichever way it leans. */
