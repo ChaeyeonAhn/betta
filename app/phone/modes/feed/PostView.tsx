@@ -4,7 +4,8 @@
 // "…"; the picture edge to edge (double-tap: like, with a heart that pops);
 // like, comment, share, and save on the right; the likes, the caption, "View
 // all N comments", the visitor's own comment or a box to write one, and how
-// long ago. What counts (FakeFeed's `log`): like, the comment (a reply), the
+// long ago. Under the caption, the first comments (often cruel: lib/feed.ts).
+// What counts (FakeFeed's `log`): like, the comment (a reply), the
 // share, and how long the post was looked at (dwell) and that it came into
 // view (scroll). Save and the rest are only shown.
 
@@ -27,9 +28,23 @@ const DWELL_SLICE_MS = 1500;
 const DOUBLE_TAP_MS = 320;
 const DOUBLE_TAP_PX = 30;
 
+/**
+ * A post's picture. One not made yet (docs/feed-images.md) shows as a grey
+ * block with its id and what it will show, so the feed reads before the art is in.
+ */
 export function FeedPhoto({ id, className, eager = false }: { id: string; className: string; eager?: boolean }) {
+  const [missing, setMissing] = useState(false);
+  if (missing) {
+    return (
+      <div className={`${className} ${styles.placeholder}`} role="img" aria-label={feedPhotoDescriptions[id]}>
+        <b>{id}</b>
+        <span>{feedPhotoDescriptions[id]}</span>
+      </div>
+    );
+  }
   return (
     <Image
+      onError={() => setMissing(true)}
       className={className}
       src={`/feed-photos/${id}.webp`}
       alt={feedPhotoDescriptions[id]}
@@ -38,19 +53,6 @@ export function FeedPhoto({ id, className, eager = false }: { id: string; classN
       loading={eager ? "eager" : "lazy"}
       unoptimized
     />
-  );
-}
-
-/** Someone's milestone, set as type on their colour: the big number or word, and a line under it. */
-function Milestone({ post }: { post: FeedPost }) {
-  const { big, small } = post.milestone!;
-  const hue = Math.round(post.hue * 360);
-  return (
-    <div className={styles.milestone} role="img" aria-label={`${big}, ${small}`}
-      style={{ background: `linear-gradient(150deg, hsl(${hue} 70% 58%), hsl(${(hue + 40) % 360} 75% 38%))` }}>
-      <span className={styles.milestoneBig} data-long={big.length > 6}>{big}</span>
-      <span className={styles.milestoneSmall}>{small}</span>
-    </div>
   );
 }
 
@@ -147,7 +149,7 @@ export function PostView({ post, liked, onLike, shared, onShare, comment, onComm
           lastTap.current = { at: now, x: event.clientX, y: event.clientY };
         }}
       >
-        {post.milestone ? <Milestone post={post} /> : <FeedPhoto id={post.id} className={styles.image} />}
+        <FeedPhoto id={post.id} className={styles.image} />
         {burst > 0 && (
           <span key={burst} className={styles.burst} aria-hidden><HeartIcon size={96} filled /></span>
         )}
@@ -176,6 +178,9 @@ export function PostView({ post, liked, onLike, shared, onShare, comment, onComm
             : <b>{count(likes)} likes</b>}
         </p>
         <p className={styles.caption}><b>{post.author}</b> {post.text}</p>
+        {post.comments?.slice(0, 2).map(({ author, text }) => (
+          <p key={author + text} className={styles.caption}><b>{author}</b> {text}</p>
+        ))}
         <button className={styles.viewAll} onClick={() => input.current?.focus()}>
           View all {count(numbers.comments + (comment ? 1 : 0))} comments
         </button>

@@ -15,9 +15,10 @@ function hash01(text: string, salt: number) {
 /** Everyone who posts in the feed, in order of their first post. */
 export const AUTHORS = [...new Set(POSTS.map((post) => post.author))];
 
-/** Each author's face: the picture of their first post. */
+/** Each author's face: the picture of their first post; anyone else (a stranger's account) one of those, fixed by name. */
 const FACE = new Map(AUTHORS.map((author) => [author, POSTS.find((post) => post.author === author)!.id]));
-export const authorPhoto = (author: string) => `/feed-photos/${FACE.get(author) ?? POSTS[0].id}.webp`;
+export const authorPhoto = (author: string) =>
+  `/feed-photos/${FACE.get(author) ?? POSTS[Math.floor(hash01(author, 6) * POSTS.length)].id}.webp`;
 
 export function postNumbers(post: { id: string; author: string }) {
   const likes = 40 + Math.round(Math.pow(hash01(post.id, 1), 2.2) * 8400);

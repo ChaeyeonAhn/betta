@@ -193,35 +193,23 @@
   -webkit-user-drag: none;
 }
 
-/* A milestone post: a big number or word on the author's colour, instead of a photo. */
-.milestone {
+/* A picture not made yet: its id and what it will show. */
+.placeholder {
   display: grid;
   place-content: center;
-  justify-items: center;
-  gap: 6px;
+  gap: 8px;
   aspect-ratio: 4 / 3;
   padding: 24px;
-  color: #fff;
+  color: #8e8e8e;
+  background: #1c1c1c;
+  font-size: calc(13px * var(--type, 1));
+  line-height: 1.4;
   text-align: center;
-  user-select: none;
-  -webkit-user-select: none;
 }
 
-.milestoneBig {
-  font-size: calc(76px * var(--type, 1));
-  font-weight: 800;
-  line-height: 1;
-  text-shadow: 0 2px 18px rgb(0 0 0 / 22%);
-}
-
-.milestoneBig[data-long="true"] {
-  font-size: calc(48px * var(--type, 1));
-}
-
-.milestoneSmall {
-  font-size: calc(17px * var(--type, 1));
-  font-weight: 500;
-  opacity: 0.9;
+.placeholder b {
+  color: #c7c7c7;
+  font-family: var(--font-mono, ui-monospace, monospace);
 }
 
 /* The double-tap heart: pops up, holds, and fades away. */
