@@ -7,7 +7,6 @@
   gap: 14px;
   isolation: isolate;
   background: var(--water-paper);
-  cursor: pointer;
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
@@ -41,6 +40,11 @@
   counter-reset: step;
 }
 
+/* The second step's list goes on from 1. */
+.box ol[start="2"] {
+  counter-reset: step 1;
+}
+
 /* Each line hangs off its mark: the step's number, or the note's ※. */
 .box li,
 .note {
@@ -62,4 +66,24 @@
 
 .note::before {
   content: "※";
+}
+
+/* Done / Tap: the only way on, at the box's end, like the name dialog's ok. */
+.button {
+  justify-self: end;
+  min-width: 88px;
+  min-height: 44px;
+  margin-top: 4px;
+  padding: 0 16px;
+  border: 1px solid #fff;
+  border-radius: 0;
+  background: #fff;
+  color: #000;
+  font: inherit;
+  cursor: pointer;
+}
+
+.button:focus-visible {
+  outline: 1px solid #fff;
+  outline-offset: 3px;
 }
