@@ -21,6 +21,7 @@
 //                 a grey fish that swims to the nearest visitor's glass. The
 //                 projection and the phones all draw that breakout.
 
+import { chime } from "@/app/_components/chimes";
 import { PaintedWater } from "@/app/_components/PaintedWater";
 import { Line } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
@@ -90,7 +91,8 @@ const FADE_S = 1.6;
 /** The projection pulls back to this many times its distance while the placeholders fill. */
 const ZOOM_MAX = 2.2;
 const FILL_S = FILL_MS / 1000;
-const ZOOM_START_S = 4;
+/** The pull back starts this long (s) into the fill (useWakeAudio times its whoosh by it). */
+export const ZOOM_START_S = 4;
 /** The pull back ends as the last cubes start to fade in. */
 const ZOOM_S = FILL_S - FADE_S - ZOOM_START_S;
 const TAN_V = (STAGE_H / 2) / GRID_CAMERA_DISTANCE;
@@ -377,6 +379,16 @@ function VisitorCell({ player, x, y, side, reactions, inside, cracked, look, emp
   }, [x, y, side]);
   const [releasedAt] = useState(Date.now);
   const broken = !!player.broken;
+  // After the dive, each fry rings one letter bell as its cell appears (a note of its own, from its id).
+  useEffect(() => {
+    if (appearAt === undefined) return;
+    const wait = appearAt - Date.now();
+    if (wait < -300) return;
+    let index = 0;
+    for (const char of player.id) index = (index * 31 + char.charCodeAt(0)) % 997;
+    const timer = setTimeout(() => chime(index), Math.max(0, wait));
+    return () => clearTimeout(timer);
+  }, [appearAt, player.id]);
   // Every edge of the cube, for the neon.
   const edges = useMemo(() => [...frame, ...interior], [frame, interior]);
   // Each turn of the phone kicks the cell the way its fish turned (turning right looks

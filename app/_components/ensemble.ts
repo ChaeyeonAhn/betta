@@ -8,10 +8,11 @@
 // is the whole ensemble at its fullest (setGrand): a longer, moving
 // progression, the strings doubled at the octave, the piano in twos more often.
 //
-//   piano    phrases stepping up or down the chord, about a note a beat but in
-//            uneven rhythm cells (pairs, dotted pairs, quick runs of three,
-//            long notes, rests), now and then a low chord note under them or
-//            two at once, over a soft low note held under each chord
+//   piano    phrases stepping up or down the chord, sparse before the open
+//            tank (a note every couple of seconds) and busy in it, in uneven
+//            rhythm cells (pairs, dotted pairs, quick runs of three, long notes,
+//            rests), now and then a low chord note under them or two at once,
+//            over a soft low note held under each chord
 //   strings  a violin pad (two low notes of the chord, held for the bar) under a
 //            slow line on top that moves every half bar to a near chord note,
 //            never more than a fifth, so it sings without wandering
@@ -117,6 +118,8 @@ const piano = { at: 3, dir: 1, left: 0 };
  */
 const PIANO_CELLS: number[][] = [[1], [0.5, 0.5], [0.75, 0.25], [0.25, 0.75], [1 / 3, 1 / 3, 1 / 3], [0.25, 0.25, 0.5], [2], [-1], [0.5, -0.5], [1.5, 0.5]];
 const PIANO_CELL_WEIGHTS = [5, 3, 2, 1, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5];
+/** Before the open tank (the pull back, the glass breaking): fewer runs, more long notes and rests. */
+const PIANO_CELL_WEIGHTS_SPARSE = [4, 1.5, 1.2, 0.6, 0.6, 0.6, 2.5, 3.5, 2, 1.2];
 
 /** An index into `weights`, picked in proportion. */
 function pickWeighted(weights: number[]) {
@@ -144,16 +147,16 @@ const INSTRUMENTS: Record<Voice, Instrument> = {
     play(sampler, chord, _bar, at) {
       // The chord's low note, soft, held under the whole bar and a little past it.
       sampler.triggerAttackRelease(chord.bass, BAR * 1.2, at, 0.3);
-      // About a note a beat (a second; 0.75 s in the open tank), but never evenly: each beat (or
+      // About a note a beat (2.2 s, sparse, before the open tank; 0.75 s in it), never evenly: each beat (or
       // two) is filled with a rhythm cell (one note, a pair, a dotted pair, a quick run of three,
       // a long note, a rest), so it goes "dung, du-du-dung, dung… du-dung dung". The notes walk the
       // chord in phrases, a key (sometimes two) at a time one way; a phrase's last note rings longer.
       const keys = pianoKeys(chord);
-      const beat = grand ? 0.75 : 1;
+      const beat = grand ? 0.75 : 2.2;
       const beats = BAR / beat;
       let t = 0;
       while (t < beats - 0.01) {
-        let cell = PIANO_CELLS[pickWeighted(PIANO_CELL_WEIGHTS)];
+        let cell = PIANO_CELLS[pickWeighted(grand ? PIANO_CELL_WEIGHTS : PIANO_CELL_WEIGHTS_SPARSE)];
         const length = cell.reduce((sum, d) => sum + Math.abs(d), 0);
         if (t + length > beats + 0.01) cell = [beats - t];
         // Now and then a low note under the cell's first, from the chord's bottom.

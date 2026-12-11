@@ -4,12 +4,14 @@
 // AudioContext from sound.ts, so the same gesture unlocks both):
 //
 //   chime    one typed letter of the subtitle: a soft, low bell through a low-pass, a lower, longer one to end the line
-//   thud     one typed letter of "why not break it?": the same low, round note every time, a fuller one to end it
+//   thud     one typed letter of "why not break it?": the letter bell an octave down, a low G to end it
 //   crack    a glass cracking: a sharp snap, a crackle and a glassy ring
 //   shatter  a glass giving way: a burst, a thump, then shards falling for a second and a half
 //   creak    a cell straining as its visitor looks around
 //   notify   a phone's notification, bright and unfiltered, to make the room look down
 //   bloom    the phone's betta becoming its adult: a low swell and a slow rising bell
+//   whoosh   the projection pulling back over the filling grid: sea wind rushing past, a high
+//            hiss sweeping down into a low swell and away ("pshhh…")
 //   cardIn   the betta card arriving: a short, sharp "tteu-ro-rong!", three quick high notes up, the last one accented
 //   joined   a new visitor's icon landing in the lobby pool: one muffled letter bell (C4), like the subtitles'
 //   release  the grid going and the open tank coming: one low, soft chord that
@@ -35,8 +37,8 @@ type Kit = {
   swell: ToneModule.PolySynth;
   /** A quiet sine pad through the muffle, for release. */
   hush: ToneModule.PolySynth;
-  /** A low, round knock (a drum barely bending in pitch), for thud. */
-  knock: ToneModule.MembraneSynth;
+  /** The shared reverb, for one-offs built on the spot (whoosh). */
+  room: ToneModule.Reverb;
   /** A bright bell that dies at once, nearly dry, for cardIn. */
   chirp: ToneModule.PolySynth;
 };
@@ -119,13 +121,6 @@ function load() {
       envelope: { attack: 0.9, decay: 0.5, sustain: 0.5, release: 1.4 },
       volume: -24,
     }).connect(muffle);
-    const knock = new Tone.MembraneSynth({
-      pitchDecay: 0.025,
-      octaves: 1.2,
-      oscillator: { type: "sine" },
-      envelope: { attack: 0.002, decay: 0.36, sustain: 0, release: 0.25 },
-      volume: -8,
-    }).connect(muffle);
     // Mostly dry, so it stays short and sharp: a touch of room through the reverb, the rest straight out.
     const dry = new Tone.Gain(0.8).toDestination();
     const chirp = new Tone.PolySynth(Tone.FMSynth, {
@@ -139,7 +134,7 @@ function load() {
     });
     chirp.connect(dry);
     chirp.connect(new Tone.Gain(0.25).connect(reverb));
-    return { Tone, bell, tick, snap, ring, burst, thump, strain, ping, swell, hush, knock, chirp };
+    return { Tone, bell, tick, snap, ring, burst, thump, strain, ping, swell, hush, room: reverb, chirp };
   });
   kit.catch(() => { kit = null; });
   return kit;
@@ -171,10 +166,48 @@ export function chime(index: number, last = false) {
   });
 }
 
-/** One typed letter of "why not break it?": always the same low note, only its weight changing a little; the last one fuller. */
+// The letter bell's run an octave down, for the line that asks the room.
+const LOW_LETTER_NOTES = ["C3", "D3", "E3", "G3", "A3", "C4"];
+
+/** One typed letter of "why not break it?": the letter bell an octave down ("dung-dang" low), a low G to end. */
 export function thud(index: number, last = false) {
-  play(({ knock }, now) => {
-    knock.triggerAttackRelease("D2", last ? 0.5 : 0.25, now, last ? 1 : 0.62 + ((index * 37) % 10) / 40);
+  play(({ bell }, now) => {
+    if (last) {
+      bell.triggerAttackRelease("G2", 1.6, now, 0.8);
+      return;
+    }
+    const note = LOW_LETTER_NOTES[(index * 7 + (index >> 2)) % LOW_LETTER_NOTES.length];
+    bell.triggerAttackRelease(note, 0.16, now, 0.45 + ((index * 37) % 10) / 30);
+  });
+}
+
+/**
+ * The camera pulling back over the filling grid: like sea wind rushing past.
+ * Pink noise through a band-pass that sweeps from a hiss down to a rush, and
+ * brown noise under it for the swell, rising over the first third of
+ * `seconds` and dying away over the rest. Built for the one call and dropped after.
+ */
+export function whoosh(seconds = 9) {
+  play(({ Tone, room }, now) => {
+    const end = now + seconds;
+    const peak = now + seconds * 0.3;
+    const air = new Tone.Gain(0).connect(room);
+    const band = new Tone.Filter({ type: "bandpass", frequency: 3200, Q: 0.8 }).connect(air);
+    const hiss = new Tone.Noise("pink").connect(band);
+    band.frequency.setValueAtTime(3200, now);
+    band.frequency.exponentialRampToValueAtTime(420, end);
+    air.gain.setValueAtTime(0, now);
+    air.gain.linearRampToValueAtTime(0.32, peak);
+    air.gain.exponentialRampToValueAtTime(0.001, end);
+    const body = new Tone.Gain(0).connect(room);
+    const low = new Tone.Filter({ type: "lowpass", frequency: 320, Q: 0.5 }).connect(body);
+    const rush = new Tone.Noise("brown").connect(low);
+    body.gain.setValueAtTime(0, now);
+    body.gain.linearRampToValueAtTime(0.45, now + seconds * 0.38);
+    body.gain.exponentialRampToValueAtTime(0.001, end);
+    hiss.start(now).stop(end + 0.1);
+    rush.start(now).stop(end + 0.1);
+    setTimeout(() => [hiss, band, air, rush, low, body].forEach((node) => node.dispose()), (seconds + 1.5) * 1000);
   });
 }
 
