@@ -165,7 +165,7 @@ function cardArrived() {
   navigator.vibrate?.([30, 60, 30, 60, 90]);
 }
 
-const CONNECTING = "connecting to the tank";
+const CONNECTING = "connecting\u2026";
 /** Each round of the loader: typed, held, faded, then typed again. */
 const CONNECTING_HOLD_MS = wakeTypedAfter(CONNECTING) - WAKE_TYPE_DELAY_MS + 1800;
 const CONNECTING_CYCLE_MS = CONNECTING_HOLD_MS + 900 + 500;
