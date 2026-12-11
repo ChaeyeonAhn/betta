@@ -1,40 +1,25 @@
 "use client";
 
-// Open stage on the phone: drag to steer. A finger on the screen steers toward
-// where it is from the ring's centre (the betta swims that way); the hint is a
-// finger sliding left and right. Let go and the phone's tilt steers instead,
-// as a second way: level is the phone lying flat, screen to the ceiling
-// (useTilt `flat`), and it steers like a marble on the screen (right edge
-// down: right; top edge down: up); held upright, the tilt does nothing. A dot
-// in the ring shows the steering like a spirit level, and the arrow on the
-// side it leans to lights up. Sends {x, y} in -1…1 about 20 times a second;
-// the screen adds it as the strongest of the fish's forces.
+// Open stage on the phone: drag to steer, and only that (no tilt, no sound).
+// A finger on the screen steers toward where it is from the ring's centre (the
+// betta swims that way); let go and it stops steering. The hint is a finger
+// sliding across, then up and down. A dot in the ring shows the steering like
+// a spirit level, and the arrow on the side it leans to lights up. Sends
+// {x, y} in -1…1 about 20 times a second; the screen adds it as the strongest
+// of the fish's forces.
 
 import { useEffect, useRef, useState } from "react";
 import { Hint } from "@/app/_components/Hint";
-import { loadSound, playSound } from "@/app/_components/sound";
 import type { Steer } from "@/lib/protocol";
-import { useTilt } from "../useTilt";
 import styles from "./controls.module.css";
 
 const RADIUS = 110;
 const SEND_MS = 50;
-/** Tilt this small (of the full range) still counts as level. */
-const DEAD = 0.08;
 /** The drag icon shows at least this long, and until the first drag. */
 const HINT_MS = 6000;
 const TAP_SLOP = 8;
-/** A bubble when the steering swings to a new direction (or starts from level), at most this often. */
-const BUBBLE_GAP_MS = 1500;
-const BUBBLE_TURN_COS = 0.5;
-
-const ease = (v: number) => {
-  const size = Math.max(0, (Math.abs(v) - DEAD) / (1 - DEAD));
-  return Math.sign(v) * size;
-};
 
 export function TiltConsole({ onSteer }: { onSteer: (steer: Steer) => void }) {
-  const { tilt, active } = useTilt({ flat: true });
   const pad = useRef<HTMLDivElement>(null);
   const dot = useRef<HTMLDivElement>(null);
   const arrows = useRef<(HTMLDivElement | null)[]>([]);
@@ -46,36 +31,8 @@ export function TiltConsole({ onSteer }: { onSteer: (steer: Steer) => void }) {
     return () => clearTimeout(timer);
   }, []);
 
-  // What the console says now: the finger while dragging, else the tilt.
-  const current = (): Steer => {
-    if (drag.current?.moved) return drag.current.steer;
-    if (!active) return { x: 0, y: 0 };
-    return { x: ease(tilt.current.x), y: ease(tilt.current.y) };
-  };
-
-  // Bubbles as the betta swings round: a fresh push from level, or a turn of more than 60°.
-  useEffect(() => {
-    let gulp: AudioBuffer | null = null;
-    loadSound("/audio/bubbles/bubble-gulp-phone.mp3").then((buffer) => { gulp = buffer; }).catch(() => {});
-    let heading: Steer | null = null;
-    let quietUntil = 0;
-    const timer = setInterval(() => {
-      const steer = current();
-      const size = Math.hypot(steer.x, steer.y);
-      if (size < 0.25) {
-        heading = null;
-        return;
-      }
-      const now = performance.now();
-      const turned = !heading || (steer.x * heading.x + steer.y * heading.y) / size < BUBBLE_TURN_COS;
-      if (size > 0.5 && turned && now > quietUntil) {
-        quietUntil = now + BUBBLE_GAP_MS;
-        heading = { x: steer.x / size, y: steer.y / size };
-        if (gulp) playSound(gulp, { rate: 0.92 + Math.random() * 0.16, gain: 0.7, pan: steer.x * 0.6 });
-      }
-    }, 100);
-    return () => clearInterval(timer);
-  }, [active]);
+  // What the console says now: the finger while dragging, else nothing.
+  const current = (): Steer => (drag.current?.moved ? drag.current.steer : { x: 0, y: 0 });
 
   useEffect(() => {
     const timer = setInterval(() => onSteer(current()), SEND_MS);
@@ -83,7 +40,7 @@ export function TiltConsole({ onSteer }: { onSteer: (steer: Steer) => void }) {
       clearInterval(timer);
       onSteer({ x: 0, y: 0 });
     };
-  }, [onSteer, active]);
+  }, [onSteer]);
 
   // Draw the level every frame, without React.
   useEffect(() => {
@@ -100,7 +57,7 @@ export function TiltConsole({ onSteer }: { onSteer: (steer: Steer) => void }) {
     };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
-  }, [active]);
+  }, []);
 
   const toSteer = (clientX: number, clientY: number): Steer => {
     const rect = pad.current!.getBoundingClientRect();

@@ -5,7 +5,7 @@ import { useBetta } from "@/hooks/useBetta";
 import { getPlayerId, shortTag } from "@/lib/playerId";
 import { CALL_MS, DARK_MS, GROW_MS, TAPS_PER_PLAYER, WAKE_TYPE_DELAY_MS, wakeTypedAfter, type ClientToServer, type Hello, type Steer } from "@/lib/protocol";
 import { WaterBackdrop } from "@/app/_components/PaintedWater";
-import { loadSound, playSound, unlockAudio } from "@/app/_components/sound";
+import { unlockAudio } from "@/app/_components/sound";
 import { bloom, cardIn, crack, preloadChimes, shatter } from "@/app/_components/chimes";
 import { BettaCard } from "./card/BettaCard";
 import { TiltConsole } from "./controls/TiltConsole";
@@ -54,16 +54,11 @@ function PhoneView({ room, socketUrl }: { room: string; socketUrl: string | null
     [socket],
   );
   const sendSteer = useCallback((steer: Steer) => socket.current?.emit("steer", steer), [socket]);
-  // In the open tank, my betta meeting another (the server relays what the projection saw): a bubble here too.
+  // In the open tank, my betta meeting another (the server relays what the projection saw): a buzz, no sound.
   useEffect(() => {
     const connection = socket.current;
     if (!connection) return;
-    let cluster: AudioBuffer | null = null;
-    loadSound("/audio/bubbles/bubble-cluster-phone.mp3").then((buffer) => { cluster = buffer; }).catch(() => {});
-    const onMet = () => {
-      if (cluster) playSound(cluster, { rate: 0.92 + Math.random() * 0.16, gain: 0.85 });
-      navigator.vibrate?.(20);
-    };
+    const onMet = () => { navigator.vibrate?.(20); };
     connection.on("met", onMet);
     return () => { connection.off("met", onMet); };
   }, [hello, socket, socketUrl]);
