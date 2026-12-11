@@ -16,18 +16,20 @@ import { WAKE_CHAR_MS, WAKE_TYPE_DELAY_MS } from "@/lib/protocol";
 import styles from "./Subtitle.module.css";
 
 const FADE_MS = 900;
-/** loop: erasing goes this much faster than typing, and the empty box waits this long (ms). */
-const ERASE_SPEED = 2.5;
-const EMPTY_MS = 450;
+/** loop: a letter every LOOP_CHAR_MS (slower than the projection's lines: it is a waiting motion),
+ *  erasing this much faster than typing, and the empty box waits this long (ms). */
+const LOOP_CHAR_MS = 360;
+const ERASE_SPEED = 2;
+const EMPTY_MS = 800;
 
 /** How many letters show `elapsed` ms into a looping line that rests `rest` ms once typed. */
 function looped(length: number, elapsed: number, rest: number) {
-  const type = length * WAKE_CHAR_MS;
+  const type = length * LOOP_CHAR_MS;
   const erase = type / ERASE_SPEED;
   const t = elapsed % (type + rest + erase + EMPTY_MS);
-  if (t < type) return Math.floor(t / WAKE_CHAR_MS);
+  if (t < type) return Math.floor(t / LOOP_CHAR_MS);
   if (t < type + rest) return length;
-  if (t < type + rest + erase) return length - Math.ceil((t - type - rest) / (WAKE_CHAR_MS / ERASE_SPEED));
+  if (t < type + rest + erase) return length - Math.ceil((t - type - rest) / (LOOP_CHAR_MS / ERASE_SPEED));
   return 0;
 }
 
@@ -44,7 +46,7 @@ export function Subtitle({ text, from, hold = Infinity, place = "bottom", ring =
 }) {
   const typed = () => {
     const elapsed = Date.now() - from - WAKE_TYPE_DELAY_MS;
-    if (loop !== undefined && elapsed > 0) return looped(text.length, elapsed, loop);
+    if (loop !== undefined) return looped(text.length, Math.max(0, elapsed), loop);
     return Math.max(0, Math.min(text.length, Math.floor(elapsed / WAKE_CHAR_MS)));
   };
   const [count, setCount] = useState(typed);

@@ -19,6 +19,14 @@
   animation: none;
 }
 
+/* "surf through the app!" sits on the feed's veil (FakeFeed .dim), already dark: no fade, no second layer. */
+.root[data-kind="surf"] {
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  animation: none;
+}
+
 /* Black, with "diving…", while the projection dives. */
 .root[data-kind="diving"] {
   background: #000;

@@ -420,6 +420,9 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
 
       {/* Black from the first frame: a fade in would let the feed show through while the projection dives. */}
       {intro && !called && <WakeModal kind="diving" instant from={diveFrom} />}
+      {/* Dark from the first frame the phone rings until the 45 seconds start: the name and "surf through the app!"
+          sit on this one veil, so the feed never flashes bright between them. */}
+      {intro && called && <div className={styles.dim} aria-hidden />}
       {intro && called && named && <WakeModal kind="surf" />}
       {intro && called && !named && (
         <dialog

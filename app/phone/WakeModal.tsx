@@ -13,7 +13,7 @@ import styles from "./WakeModal.module.css";
 /** The must-read modal ("surf through the app!") stays this long and ignores taps. */
 export const MODAL_HOLD_MS = 5000;
 /** "diving…" rests this long once typed, then is erased and typed again. */
-const DIVING_REST_MS = 1000;
+const DIVING_REST_MS = 1600;
 
 export function WakeModal({ kind, onTap, from = 0, instant = false }: {
   kind: "caught" | "diving" | "surf";

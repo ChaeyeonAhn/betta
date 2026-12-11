@@ -47,8 +47,19 @@
   text-align: center;
 }
 
+/* The feed's veil (.dim) darkens behind it already. */
 .intro::backdrop {
-  background: rgb(0 0 0 / 72%);
+  background: transparent;
+}
+
+/* Over the feed from the moment the phone rings until the feed starts (the name, then "surf through the app!"). */
+.dim {
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+  background: rgb(3 5 10 / 80%);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
 }
 
 .intro h1 {
