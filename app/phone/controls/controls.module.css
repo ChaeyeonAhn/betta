@@ -67,20 +67,6 @@
   pointer-events: none;
 }
 
-/* Held upright: no steering. The level dims and a large tilt icon asks to lay the phone flat. */
-.level[data-upright="true"] {
-  opacity: .25;
-  transition: opacity 200ms linear;
-}
-
-.consoleUpright {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  stroke-width: 1;
-}
-
 .consoleHint {
   position: absolute;
   left: 50%;

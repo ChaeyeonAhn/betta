@@ -20,21 +20,23 @@ import styles from "./Open.module.css";
 type Seen = { x: number; y: number; scale: number };
 
 const MAX_BUBBLES = 12;
-/** Above the fish's centre, in projected px at depth 0 (scaled with the fish). */
-const LIFT = 62;
-/** Diameters, projected px at depth 0. */
-const CONFLICT_SIZE = 34;
-const ALONG_START = 48;
-const ALONG_MAX = 128;
+/** A bubble's lower edge sits this far above the fish's centre, in projected px at depth 0 (scaled with the fish), so it never covers the head. */
+const CLEAR = 48;
+/** Diameters, projected px at depth 0: big enough to read on the projection. */
+const CONFLICT_SIZE = 54;
+const ALONG_START = 77;
+const ALONG_MAX = 205;
 /** px per second of swimming together. */
-const ALONG_GROW = 7;
+const ALONG_GROW = 11;
 const ADD_S = 2.2;
 const MAX_ICONS = 6;
 /** An along bubble with no "together" or meeting for this long lets go. */
 const PART_S = 1.4;
 /** A bubble that has let go (or a conflict bubble) rises this far over this long, fading. */
-const RISE_PX = 90;
+const RISE_PX = 140;
 const RISE_S = 2.6;
+/** A bubble's top edge comes no closer to the frame's top than this (px). */
+const TOP_GAP = 8;
 
 type Bubble = {
   el: HTMLDivElement;
@@ -88,10 +90,11 @@ export function createMeetBubbles(layer: HTMLElement, iconsOf: (id: string) => R
     bubbles.splice(bubbles.indexOf(bubble), 1);
   };
 
-  const above = (a: Seen) => ({ x: a.x, y: a.y - LIFT * a.scale, scale: a.scale });
-  const between = (a: Seen, b: Seen) => {
-    const pa = above(a), pb = above(b);
-    return { x: (pa.x + pb.x) / 2, y: (pa.y + pb.y) / 2 - 10, scale: (a.scale + b.scale) / 2 };
+  /** Where a bubble of diameter `size` sits over a fish: its centre half a size above CLEAR. */
+  const above = (a: Seen, size: number) => ({ x: a.x, y: a.y - (CLEAR + size / 2) * a.scale, scale: a.scale });
+  const between = (a: Seen, b: Seen, size: number) => {
+    const pa = above(a, size), pb = above(b, size);
+    return { x: (pa.x + pb.x) / 2, y: Math.min(pa.y, pb.y), scale: (a.scale + b.scale) / 2 };
   };
 
   return {
@@ -107,7 +110,7 @@ export function createMeetBubbles(layer: HTMLElement, iconsOf: (id: string) => R
         if (bubbles.length >= MAX_BUBBLES) return;
         const { el, icons } = make(ALONG_START, false);
         const bubble: Bubble = {
-          el, icons, kinds: 0, ...between(a, b), size: ALONG_START,
+          el, icons, kinds: 0, ...between(a, b, ALONG_START), size: ALONG_START,
           pair: [idA, idB], lastSeen: now, together: 0, rising: null,
         };
         addIcon(bubble, nextIcon(idA));
@@ -120,7 +123,7 @@ export function createMeetBubbles(layer: HTMLElement, iconsOf: (id: string) => R
         if (bubbles.length >= MAX_BUBBLES) return;
         const { el, icons } = make(CONFLICT_SIZE, true);
         const bubble: Bubble = {
-          el, icons, kinds: 0, ...above(at), size: CONFLICT_SIZE,
+          el, icons, kinds: 0, ...above(at, CONFLICT_SIZE), size: CONFLICT_SIZE,
           pair: null, lastSeen: now, together: 0, rising: 0,
         };
         addIcon(bubble, nextIcon(id));
@@ -151,7 +154,7 @@ export function createMeetBubbles(layer: HTMLElement, iconsOf: (id: string) => R
             bubble.rising = 0;
             alongByPair.delete(bubble.pair.join("|"));
           } else {
-            const to = between(a, b);
+            const to = between(a, b, bubble.size);
             const follow = 1 - Math.exp(-6 * dt);
             bubble.x += (to.x - bubble.x) * follow;
             bubble.y += (to.y - bubble.y) * follow;
@@ -174,9 +177,11 @@ export function createMeetBubbles(layer: HTMLElement, iconsOf: (id: string) => R
           opacity = Math.min(1, bubble.together * 4 + 0.6);
         }
         const size = bubble.size * bubble.scale;
+        // Kept on screen: a fish near the surface has its bubble beside its head rather than cut off at the top.
+        const top = Math.max(TOP_GAP, bubble.y - size / 2 - rise * bubble.scale);
         bubble.el.style.width = bubble.el.style.height = `${size}px`;
         bubble.el.style.opacity = String(opacity);
-        bubble.el.style.transform = `translate(${bubble.x - size / 2}px, ${bubble.y - size / 2 - rise * bubble.scale}px)`;
+        bubble.el.style.transform = `translate(${bubble.x - size / 2}px, ${top}px)`;
       }
     },
 

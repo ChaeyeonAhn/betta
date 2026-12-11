@@ -39,6 +39,7 @@ import styles from "./Open.module.css";
 import { swimmingPitch } from "./swimmingPitch";
 import { advanceWater, advanceWakes, createWaterCurrent, projectTankPoint, TANK_CAMERA_DISTANCE, TANK_DEPTH, waterAt, type WaterCurrent } from "./waterCurrent";
 import { CurrentTraces } from "./CurrentTraces";
+import { MeetThreads, type Thread } from "./MeetThreads";
 import { WaterTank } from "./WaterTank";
 
 const FISH = 150; // BettaShape width in the tank
@@ -53,7 +54,7 @@ const MARGIN = 16;
 /** The soft wall's reach (projected px) inside that limit: wandering, and steered. */
 const EDGE = 80;
 const STEERED_EDGE = 14;
-/** The tilt icon shows this long after the tank opens (or a new betta joins it). */
+/** The drag icon (steer with a finger on the phone) shows this long after the tank opens (or a new betta joins it). */
 const HINT_MS = 8000;
 const SIMILAR = 0.7; // genomeDistance below this = "like me"
 /** A collision throws both fish apart this fast (px/s); it dies away at KNOCK_DECAY per second. */
@@ -108,6 +109,8 @@ export function Open({ players, gridSize, socket, handoff, onReady }: {
   const bubbleLayer = useRef<HTMLDivElement>(null);
   // Each betta's own icons (what its visitor did in the feed), for its bubbles.
   const icons = useRef(new Map<string, ReactionKind[]>());
+  // Alike bettas that have met, for the threads of light between them (they stay while the tank is open).
+  const threads = useRef(new Map<string, Thread>());
   icons.current = new Map(bettas.map((p) => [p.id, growIcons(p.stats)]));
   const current = useRef<WaterCurrent>(createWaterCurrent());
   const ready = useRef(false);
@@ -217,9 +220,16 @@ export function Open({ players, gridSize, socket, handoff, onReady }: {
             meet(o, id, g, now);
             // Counted for both betta cards (the server takes it from the admin projection only).
             socket.current?.emit("met", { a: id, b: otherId });
+            const alike = genomeDistance(g, o.genome) < SIMILAR;
             const sa = seen.get(id);
             const sb = seen.get(otherId);
-            if (sa && sb) bubbles?.meet(now, id, sa, otherId, sb, genomeDistance(g, o.genome) < SIMILAR);
+            if (sa && sb) bubbles?.meet(now, id, sa, otherId, sb, alike);
+            if (alike) {
+              const key = `${id}|${otherId}`;
+              const thread = threads.current.get(key);
+              if (thread) thread.met = now;
+              else threads.current.set(key, { a: id, b: otherId, born: now, met: now });
+            }
           }
           if (met === "bump") {
             const flat = Math.hypot(dx, dy) || 1;
@@ -303,6 +313,7 @@ export function Open({ players, gridSize, socket, handoff, onReady }: {
       <BettaVisual fallback={null}>
         <BettaCanvas distance={TANK_CAMERA_DISTANCE} scenery={<WaterTank current={current} />}>
           <CurrentTraces current={current} sources={fish} />
+          <MeetThreads fish={fish} threads={threads} />
           <FirstFrames onDrawn={markReady} />
           {bettas.map((p) => <OpenBetta key={p.id} id={p.id} genome={p.genome!} fish={fish} />)}
         </BettaCanvas>
@@ -331,7 +342,7 @@ export function Open({ players, gridSize, socket, handoff, onReady }: {
 
       <div ref={bubbleLayer} className={styles.bubbles} />
 
-      {steering && hinting && <Hint kind="tilt" size={64} className={styles.hint} />}
+      {steering && hinting && <Hint kind="drag" size={64} className={styles.hint} />}
     </section>
   );
 }

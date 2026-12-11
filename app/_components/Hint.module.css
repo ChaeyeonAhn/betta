@@ -108,7 +108,28 @@
   72%, 100% { transform: translate(0, 0); }
 }
 
+/* drag: the finger presses, slides left, right, and back, then lifts. */
+.drag { animation: drag 3s ease-in-out infinite; }
+.touch {
+  fill: rgb(255 255 255 / 22%);
+  stroke: none;
+  animation: touch 3s ease-in-out infinite;
+}
+
+@keyframes drag {
+  0%, 14% { transform: translate(0, 2px); }
+  22% { transform: translate(0, 0); }
+  40% { transform: translate(-10px, 0); }
+  62% { transform: translate(10px, 0); }
+  76%, 100% { transform: translate(0, 0); }
+}
+@keyframes touch {
+  0%, 18% { opacity: 0; }
+  24%, 74% { opacity: 1; }
+  82%, 100% { opacity: 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .hint, .rock, .nudge, .press, .ring, .orbit, .slide, .chevron, .tip, .roll { animation: none; }
+  .hint, .rock, .nudge, .press, .ring, .orbit, .slide, .chevron, .tip, .roll, .drag, .touch { animation: none; }
   .ring { opacity: 0; }
 }

@@ -1,28 +1,27 @@
 "use client";
 
-// Open stage on the phone: lay it flat and tilt to steer. Level is always the
-// phone lying flat, screen to the ceiling (useTilt `flat`), however it was held
-// when the console opened; it steers like a marble on the screen (right edge
-// down: right; top edge down: up). A dot in the ring shows the tilt like a
-// spirit level, and the arrow on the side it leans to lights up. Held upright,
-// it stops steering (the betta swims on by itself) and a large tilt icon asks
-// for the phone to be laid flat. Without a sensor (desktop, plain http)
-// dragging the ring steers instead. Sends {x, y} in -1…1 about 20 times a
-// second; the screen adds it as the strongest of the fish's forces.
+// Open stage on the phone: drag to steer. A finger on the screen steers toward
+// where it is from the ring's centre (the betta swims that way); the hint is a
+// finger sliding left and right. Let go and the phone's tilt steers instead,
+// as a second way: level is the phone lying flat, screen to the ceiling
+// (useTilt `flat`), and it steers like a marble on the screen (right edge
+// down: right; top edge down: up); held upright, the tilt does nothing. A dot
+// in the ring shows the steering like a spirit level, and the arrow on the
+// side it leans to lights up. Sends {x, y} in -1…1 about 20 times a second;
+// the screen adds it as the strongest of the fish's forces.
 
 import { useEffect, useRef, useState } from "react";
 import { Hint } from "@/app/_components/Hint";
 import { loadSound, playSound } from "@/app/_components/sound";
 import type { Steer } from "@/lib/protocol";
 import { useTilt } from "../useTilt";
-import { motionAsked } from "../motion";
 import styles from "./controls.module.css";
 
 const RADIUS = 110;
 const SEND_MS = 50;
 /** Tilt this small (of the full range) still counts as level. */
 const DEAD = 0.08;
-/** The tilt icon shows this long once the sensor speaks, then only while the phone is upright. */
+/** The drag icon shows at least this long, and until the first drag. */
 const HINT_MS = 6000;
 const TAP_SLOP = 8;
 /** A bubble when the steering swings to a new direction (or starts from level), at most this often. */
@@ -35,19 +34,17 @@ const ease = (v: number) => {
 };
 
 export function TiltConsole({ onSteer }: { onSteer: (steer: Steer) => void }) {
-  const { tilt, active, needsTap: waiting, upright } = useTilt({ flat: true });
-  // Once the start screen has asked, a silent sensor isn't waiting for a tap: dragging the ring steers.
-  const needsTap = waiting && !motionAsked();
+  const { tilt, active } = useTilt({ flat: true });
   const pad = useRef<HTMLDivElement>(null);
   const dot = useRef<HTMLDivElement>(null);
   const arrows = useRef<(HTMLDivElement | null)[]>([]);
   const drag = useRef<{ x: number; y: number; moved: boolean; steer: Steer } | null>(null);
   const [hinting, setHinting] = useState(true);
+  const [dragged, setDragged] = useState(false);
   useEffect(() => {
-    if (!active) return;
     const timer = setTimeout(() => setHinting(false), HINT_MS);
     return () => clearTimeout(timer);
-  }, [active]);
+  }, []);
 
   // What the console says now: the finger while dragging, else the tilt.
   const current = (): Steer => {
@@ -128,13 +125,14 @@ export function TiltConsole({ onSteer }: { onSteer: (steer: Steer) => void }) {
         const d = drag.current;
         if (!d) return;
         if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < TAP_SLOP) return;
+        if (!d.moved) setDragged(true);
         d.moved = true;
         d.steer = toSteer(e.clientX, e.clientY);
       }}
       onPointerUp={() => { drag.current = null; }}
       onPointerCancel={() => { drag.current = null; }}
     >
-      <div ref={pad} className={styles.level} data-upright={upright} style={{ width: RADIUS * 2 + 40, height: RADIUS * 2 + 40 }}>
+      <div ref={pad} className={styles.level} style={{ width: RADIUS * 2 + 40, height: RADIUS * 2 + 40 }}>
         <div className={styles.ring} />
         <div className={styles.center} />
         {(["up", "right", "down", "left"] as const).map((side, i) => (
@@ -142,9 +140,7 @@ export function TiltConsole({ onSteer }: { onSteer: (steer: Steer) => void }) {
         ))}
         <div ref={dot} className={styles.dot} />
       </div>
-      {upright
-        ? <Hint kind="tilt" size={150} className={styles.consoleUpright} />
-        : (needsTap || !active || hinting) && <Hint kind={needsTap ? "tap" : active ? "tilt" : "steer"} size={56} className={styles.consoleHint} />}
+      {(hinting || !dragged) && <Hint kind="drag" size={64} className={styles.consoleHint} />}
     </main>
   );
 }
