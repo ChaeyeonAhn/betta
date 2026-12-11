@@ -41,6 +41,19 @@ export function FeedPhoto({ id, className, eager = false }: { id: string; classN
   );
 }
 
+/** Someone's milestone, set as type on their colour: the big number or word, and a line under it. */
+function Milestone({ post }: { post: FeedPost }) {
+  const { big, small } = post.milestone!;
+  const hue = Math.round(post.hue * 360);
+  return (
+    <div className={styles.milestone} role="img" aria-label={`${big}, ${small}`}
+      style={{ background: `linear-gradient(150deg, hsl(${hue} 70% 58%), hsl(${(hue + 40) % 360} 75% 38%))` }}>
+      <span className={styles.milestoneBig} data-long={big.length > 6}>{big}</span>
+      <span className={styles.milestoneSmall}>{small}</span>
+    </div>
+  );
+}
+
 export function PostView({ post, liked, onLike, shared, onShare, comment, onComment, onTap, name, deadline, feedEnd, serverTime, log }: {
   post: FeedPost;
   liked: boolean;
@@ -134,7 +147,7 @@ export function PostView({ post, liked, onLike, shared, onShare, comment, onComm
           lastTap.current = { at: now, x: event.clientX, y: event.clientY };
         }}
       >
-        <FeedPhoto id={post.id} className={styles.image} />
+        {post.milestone ? <Milestone post={post} /> : <FeedPhoto id={post.id} className={styles.image} />}
         {burst > 0 && (
           <span key={burst} className={styles.burst} aria-hidden><HeartIcon size={96} filled /></span>
         )}

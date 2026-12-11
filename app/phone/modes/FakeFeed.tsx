@@ -35,11 +35,14 @@ function readName() {
   }
 }
 
-const BANNERS: Banner[] = noticeSchedule(FEED_MS, 40).map((at, i) => ({
-  notice: NOTICES[i % NOTICES.length],
+/** The notices, one each, in order (lib/feed.ts NOTICES is a timeline: it darkens as the minute goes). */
+const BANNERS: Banner[] = noticeSchedule(FEED_MS, NOTICES.length).map((at, i) => ({
+  notice: NOTICES[i],
   key: `notice-${i}`,
   at,
 }));
+/** Push banners shown at once; the rest are "+N more". */
+const SHOWN_BANNERS = 4;
 const ACTION_LABEL: Record<CardAction, string> = { like: "♡ Like", accept: "Accept", decline: "Decline", reply: "Reply" };
 
 function readComments(storageKey: string): Map<string, string> {
@@ -332,11 +335,11 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
         {/* Notifications, as the phone's own push banners: tap opens one, a flick up clears it. */}
         {active && (
           <div className={insta.pushes}>
-            {banners.slice(0, 3).map((banner) => (
+            {banners.slice(0, SHOWN_BANNERS).map((banner) => (
               <PushBanner key={banner.key} text={personalize(banner.notice, ownName).text}
                 onTap={() => selectBanner(banner, "tap")} onDismiss={() => selectBanner(banner, "ignore")} />
             ))}
-            {banners.length > 3 && <div className={insta.pushMore}>+{banners.length - 3} more</div>}
+            {banners.length > SHOWN_BANNERS && <div className={insta.pushMore}>+{banners.length - SHOWN_BANNERS} more</div>}
           </div>
         )}
 
@@ -344,7 +347,9 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
           <div className={styles.scrim} onClick={() => react("close")}>
             <div className={styles.card} onClick={(e) => e.stopPropagation()}>
               <p className={styles.cardTitle}>{cardContent.title}</p>
-              {card && cardContent.photo && <FeedPhoto id={card.notice.id} className={styles.cardImage} eager />}
+              {card && cardContent.photo && (
+                <FeedPhoto id={cardContent.photo === true ? card.notice.id : cardContent.photo} className={styles.cardImage} eager />
+              )}
               {cardContent.body && <p className={styles.cardBody}>{cardContent.body}</p>}
               <div className={styles.cardActions}>
                 {cardContent.actions.map((action) => (
