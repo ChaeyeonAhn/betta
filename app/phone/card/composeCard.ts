@@ -191,8 +191,8 @@ export async function composeProfile({ fish, genome, stats, name, seed }: CardIn
   ctx.rect(frame + 1, frame + 1, W - frame * 2 - 2, H - frame * 2 - 2);
   ctx.clip();
 
-  // The top bar: the handle with its chevron; new post and the menu.
-  const handle = (name.toLowerCase().replace(/[^a-z0-9._]+/g, ".").replace(/^\.|\.$/g, "") || "betta");
+  // The top bar: the handle (with its @) and its chevron; new post and the menu. The name under the face has no @.
+  const handle = `@${name.toLowerCase().replace(/[^a-z0-9._]+/g, ".").replace(/^\.|\.$/g, "") || "betta"}`;
   ctx.fillStyle = APP.ink;
   ctx.textAlign = "left";
   font(ctx, 40, 700);
