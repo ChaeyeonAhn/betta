@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useBetta } from "@/hooks/useBetta";
 import { getPlayerId, shortTag } from "@/lib/playerId";
-import { CALL_MS, DARK_MS, GROW_MS, TAPS_PER_PLAYER, WAKE_TEXT, WAKE_TYPE_DELAY_MS, wakeTypedAfter, type ClientToServer, type Hello, type Steer } from "@/lib/protocol";
+import { CALL_MS, DARK_MS, GROW_MS, TAPS_PER_PLAYER, WAKE_TYPE_DELAY_MS, wakeTypedAfter, type ClientToServer, type Hello, type Steer } from "@/lib/protocol";
 import { WaterBackdrop } from "@/app/_components/PaintedWater";
 import { loadSound, playSound, unlockAudio } from "@/app/_components/sound";
 import { bloom, cardIn, crack, preloadChimes, shatter } from "@/app/_components/chimes";
@@ -13,7 +13,7 @@ import { FakeFeed } from "./modes/FakeFeed";
 import { LookAround } from "./LookAround";
 import { Cell } from "./Cell";
 import { Helper } from "./Helper";
-import { MODAL_HOLD_MS, WakeModal } from "./WakeModal";
+import { WakeModal } from "./WakeModal";
 import { StartGate } from "./StartGate";
 import { AudioCheck } from "./AudioCheck";
 import { Subtitle } from "@/app/screen/scenes/Subtitle";
@@ -69,12 +69,6 @@ function PhoneView({ room, socketUrl }: { room: string; socketUrl: string | null
     return () => { connection.off("met", onMet); };
   }, [hello, socket, socketUrl]);
   const cardDue = useAfter(me?.openUntil ?? null);
-  // The wake's question comes once the projection has typed its last line. A tap
-  // doesn't close it: it must be read, so it goes by itself MODAL_HOLD_MS after it is typed.
-  const goAt = state?.stage === "grid" && state.wake?.beat === "go" ? state.wake.at - clockOffset : null;
-  const askedAt = goAt === null ? null : goAt + wakeTypedAfter(WAKE_TEXT.go) + QUESTION_AFTER_MS;
-  const asked = useAfter(askedAt);
-  const answered = useAfter(askedAt === null ? null : askedAt + wakeTypedAfter(WAKE_TEXT.question) + MODAL_HOLD_MS);
   // As the feed ends: "you're all caught up!", then dark, then the betta shows here and on the projection at once.
   const revealAt = me?.revealAt == null ? null : me.revealAt - clockOffset;
   const darkened = useAfter(revealAt === null ? null : revealAt - DARK_MS);
@@ -139,16 +133,16 @@ function PhoneView({ room, socketUrl }: { room: string; socketUrl: string | null
       crack(0.3 + 0.6 * Math.min(1, me.effort / TAPS_PER_PLAYER));
     };
     const beat = state.wake?.beat;
-    // The glass waits for the wake: until the question has gone.
-    const locked = !!state.wake && (beat !== "go" || !answered);
-    const modal = beat === "go" && asked && !answered ? <WakeModal kind="question" from={askedAt ?? 0} /> : null;
+    // The glass waits for the wake: taps count from `go`, the moment the placeholder is out
+    // (the projection asks "why not break it?"; the phone only shows the tap).
+    const locked = !!state.wake && beat !== "go";
     // Out of the cell (or never had one): help break the others'.
     const view = me.broken || me.slot === null
       ? <Helper state={state} me={me} clockOffset={clockOffset} onPush={locked ? () => {} : push}
           onHelp={(slot) => socket.current?.emit("help", { slot })} />
       : <Cell state={state} me={me} slot={me.slot} clockOffset={clockOffset} locked={locked}
           onPush={push} onLook={(look) => socket.current?.emit("look", look)} />;
-    return <>{view}{modal}</>;
+    return view;
   }
 
   if (state.stage === "open" && me.genome && cardDue) {
@@ -162,9 +156,6 @@ function PhoneView({ room, socketUrl }: { room: string; socketUrl: string | null
   // The lobby, and any moment in between: just the water to look around in.
   return <LookAround />;
 }
-
-/** After the projection's last line is typed, the phone waits this long before asking. */
-const QUESTION_AFTER_MS = 2500;
 
 const CONNECTING = "connecting to the tank";
 /** Each round of the loader: typed, held, faded, then typed again. */

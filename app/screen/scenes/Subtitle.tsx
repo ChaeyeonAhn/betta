@@ -1,8 +1,8 @@
 "use client";
 
 // A typed line in a black box with a white border: the wake's words, on the
-// projection (WAKE_TEXT.go, at the bottom centre) and on the phones ("look
-// around.", "why not break it?", in the middle). The box starts as just the
+// projection ("why not break it?", in the middle) and on the phones ("look
+// around.", "diving…", in the middle). The box starts as just the
 // caret and grows with each letter, its left edge where the finished line will
 // start, so the letters never shift. Each letter rings a small bell (chimes.ts)
 // when `ring` is set. `from` is the local epoch ms the line's beat began, so a
@@ -20,7 +20,7 @@ export function Subtitle({ text, from, hold = Infinity, place = "bottom", ring =
   from: number;
   /** ms after `from` that the line starts to fade (Infinity: it stays). */
   hold?: number;
-  /** middle: the projection's centre; bottom: its foot; low: a phone, above its hint; center: a phone's question. */
+  /** middle: the projection's centre; bottom: its foot; low: a phone, above its hint; center: a phone's middle ("diving…"). */
   place?: "middle" | "bottom" | "low" | "center";
   ring?: boolean;
   /** Once typed, the last this-many letters pulse slowly (the dots of "diving…"), with no caret. */

@@ -15,8 +15,8 @@ import { Subtitle } from "./Subtitle";
 import { DIVE_REVEAL_MS } from "@/app/_components/waterEntry";
 import { escapeFrom as escapeStart, growIcons, neonColor, useRevealed } from "./wake";
 
-/** The wake's one line on the projection stays this long after it is typed, then fades and the tap icon comes. */
-const GO_LINE_HOLD_MS = 8000;
+/** The projection's question stays this long after it is typed, then fades (the tap icon comes as it is typed). */
+const QUESTION_HOLD_MS = 8000;
 
 /**
  * Creation, the fill and the walls, on one WebGL tank. During the handoff to
@@ -37,14 +37,14 @@ export function Grid({ state, leaving = false, reactions, clockOffset = 0, hando
   const wake = walls ? state.wake : null;
   const beat = wake?.beat;
   const wakeAt = wake ? wake.at - clockOffset : 0;
-  const goHold = wakeTypedAfter(WAKE_TEXT.go) + GO_LINE_HOLD_MS;
+  const asked = wakeTypedAfter(WAKE_TEXT.question);
   const escapeFrom = escapeStart(wake, clockOffset);
   const pressure = useRef(0);
   pressure.current = beat === "look" ? 0.35 + 0.65 * (wake?.pressure ?? 0) : beat === "escape" ? 1 : 0;
   const shake = useMemo(() => () => pressure.current, []);
   // A betta stays a grey fry until its reveal, when its cell glows in its visitor's colour (as their phone does).
   const revealed = useRevealed(state.players, clockOffset);
-  const tapReady = useReached(beat === "go" ? wakeAt + goHold : null);
+  const tapReady = useReached(beat === "go" ? wakeAt + asked : null);
   const hint = !walls || leaving ? null
     : !wake || (beat === "go" && tapReady) ? "tap"
     : beat === "look" || beat === "escape" ? "turn"
@@ -106,7 +106,7 @@ export function Grid({ state, leaving = false, reactions, clockOffset = 0, hando
           <Hint kind={hint} size={64} className={styles.hint} />
         </footer>
       )}
-      {beat === "go" && !leaving && <Subtitle key={`${state.roundId}:go`} text={WAKE_TEXT.go} from={wakeAt} hold={goHold} place="middle" />}
+      {beat === "go" && !leaving && <Subtitle key={`${state.roundId}:go`} text={WAKE_TEXT.question} from={wakeAt} hold={asked + QUESTION_HOLD_MS} place="middle" />}
     </section>
   );
 }

@@ -154,17 +154,17 @@ export type SessionState = {
 
 /**
  * The start of the grid stage, before anyone can tap. The only words in the
- * work, all lowercase: most on the phones, one line on the projection.
+ * work, all lowercase: most on the phones, one question on the projection.
  * (The phone's "you're all caught up!" comes earlier, as each feed ends.)
  *
  *   enter   phone: its own cell from outside, then the camera swims in through
  *           the glass and turns to face the room
  *   look    phone: "look around." Looking around shakes the cell on the
  *           projection, and enough of it cracks the glass by itself
- *   escape  a grey placeholder breaks out by itself and swims to the nearest
- *           visitor's glass (on the projection and on the phones that see it)
- *   go      projection: "inside your grid, all you can do is tap." Phone, once
- *           that line is typed: "why not break it?" until tapped
+ *   escape  a grey placeholder cracks its glass and breaks out by itself
+ *           (ESCAPE_BREAK_MS), on the projection and on the phones that see it
+ *   go      the moment it is out: the projection types "why not break it?",
+ *           the phones show only the tap, and it swims on to a visitor's glass
  *
  * Taps count from `go`, and the GRID_MS deadline starts there.
  */
@@ -183,13 +183,17 @@ export const WAKE_TEXT = {
   surf: "surf through the app!",
   diving: "diving\u2026",
   look: "look around.",
-  go: "inside your grid, all you can do is tap.",
   question: "why not break it?",
 } as const;
+/**
+ * The placeholder's breakout, ms into the `escape` beat: its glass cracks line by
+ * line (app/screen/scenes/wake.ts ESCAPE_CRACKS_MS), then gives way here, and that is `go`.
+ */
+export const ESCAPE_BREAK_MS = 10_800;
 /** How long each timed beat lasts. `look` ends on the room (below); `go` lasts until the walls are down. */
 export const WAKE_BEAT_MS: Partial<Record<WakeBeat, number>> = {
   enter: 10_000,
-  escape: 22_000,
+  escape: ESCAPE_BREAK_MS,
 };
 export const LOOK_MIN_MS = 16_000;
 export const LOOK_MAX_MS = 30_000;

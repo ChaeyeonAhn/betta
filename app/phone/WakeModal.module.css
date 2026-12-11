@@ -32,10 +32,6 @@
   animation: none;
 }
 
-.root[data-kind="question"] {
-  background: rgb(3 5 10 / 60%);
-}
-
 .card {
   display: grid;
   justify-items: center;

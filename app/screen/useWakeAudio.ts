@@ -73,17 +73,21 @@ export function useWakeAudio(state: SessionState | null, clockOffset: number) {
     }
   }, [state]);
 
-  // The placeholder breaking out.
+  // The placeholder breaking out. `escape` ends the moment the glass goes (`go`), so the
+  // timers are set once as `escape` begins and are not cleared when the beat moves on;
+  // only a new round (or leaving the page) clears them.
   const escapeAt = beat === "escape" && wake ? wake.at - clockOffset : null;
+  const escapeTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
   useEffect(() => {
     if (escapeAt === null) return;
     const since = Date.now() - escapeAt;
     if (since > LATE_MS) return;
-    const timers = [
+    escapeTimers.current.forEach(clearTimeout);
+    escapeTimers.current = [
       // Each crack a little longer than the last, then the glass goes.
       ...ESCAPE_CRACKS_MS.map((at, i) => setTimeout(() => crack(0.45 + i * 0.1), at - since)),
       setTimeout(shatter, ESCAPE_BREAK_MS - since),
     ];
-    return () => timers.forEach(clearTimeout);
   }, [escapeAt]);
+  useEffect(() => () => escapeTimers.current.forEach(clearTimeout), [round]);
 }

@@ -5,22 +5,21 @@
 //   dark      then black, while the projection gets ready to show the betta
 //   diving    black with "diving…" typed in its box, while the projection dives (before the phone rings)
 //   surf      after the name: "surf through the app!" (taps don't close it; it goes by itself)
-//   question  the grid's wake: "why not break it?", typed in its box (the same)
 // Words only explain; an action's icon comes when it is due (Cell's hint).
 
 import { Subtitle } from "@/app/screen/scenes/Subtitle";
 import { WAKE_TEXT } from "@/lib/protocol";
 import styles from "./WakeModal.module.css";
 
-/** The must-read modals ("surf through the app!", "why not break it?" once typed) stay this long and ignore taps. */
+/** The must-read modal ("surf through the app!") stays this long and ignores taps. */
 export const MODAL_HOLD_MS = 5000;
 
 export function WakeModal({ kind, onTap, from = 0, instant = false }: {
-  kind: "caught" | "dark" | "diving" | "surf" | "question";
+  kind: "caught" | "dark" | "diving" | "surf";
   /** Shown at once, with no fade in (the black before the phone rings, so nothing under it shows through). */
   instant?: boolean;
   onTap?: () => void;
-  /** question, diving: local epoch ms the line began, for its typing. */
+  /** diving: local epoch ms the line began, for its typing. */
   from?: number;
 }) {
   const label = kind === "dark" ? undefined : WAKE_TEXT[kind];
@@ -42,7 +41,6 @@ export function WakeModal({ kind, onTap, from = 0, instant = false }: {
         </div>
       )}
       {kind === "diving" && <Subtitle text={WAKE_TEXT.diving} from={from} place="center" ring={false} pulse={1} />}
-      {kind === "question" && <Subtitle text={WAKE_TEXT.question} from={from} place="center" />}
     </div>
   );
 }

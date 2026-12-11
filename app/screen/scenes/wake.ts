@@ -3,7 +3,7 @@
 // betta shows, when the phone swims in, when the placeholder breaks out.
 
 import { useEffect, useMemo, useState } from "react";
-import { GROW_MS, WAKE_BEAT_MS, type BettaStats, type PlayerView, type ReactionKind, type Wake } from "@/lib/protocol";
+import { ESCAPE_BREAK_MS, GROW_MS, WAKE_BEAT_MS, type BettaStats, type PlayerView, type ReactionKind, type Wake } from "@/lib/protocol";
 
 /** In the `enter` beat the phone's camera waits outside a moment, then swims in over ENTER_MS. */
 export const ENTER_DELAY_MS = 2500;
@@ -12,10 +12,10 @@ export const ENTER_MS = (WAKE_BEAT_MS.enter ?? 6000) - ENTER_DELAY_MS;
 /**
  * The placeholder's breakout, ms into the `escape` beat: a crack at each of
  * these (cracks.ts draws one more line each), a still moment, then the glass
- * gives way at ESCAPE_BREAK_MS and the fish is out.
+ * gives way at ESCAPE_BREAK_MS (lib/protocol.ts, where `escape` ends) and the fish is out.
  */
 export const ESCAPE_CRACKS_MS = [1800, 3900, 5550, 6900, 7950, 8850];
-export const ESCAPE_BREAK_MS = 10_800;
+export { ESCAPE_BREAK_MS };
 /** Its swim to the glass after that, this many times slower than a visitor's freed betta. */
 export const ESCAPE_SLOWER = 1.5;
 
@@ -38,10 +38,13 @@ export function neonColor(roundId: string, slot: number) {
   return `hsl(${Math.round(hue * 360)}, 100%, 62%)`;
 }
 
-/** Local epoch ms the placeholder's breakout began: during `escape`; 0 once it is long done (`go`); else null. */
+/**
+ * Local epoch ms the placeholder's breakout began, during `escape` and `go`
+ * (which starts as it breaks out, so its swim to the glass goes on); else null.
+ */
 export function escapeFrom(wake: Wake | null | undefined, clockOffset: number) {
   if (wake?.beat === "escape") return wake.at - clockOffset;
-  return wake?.beat === "go" ? 0 : null;
+  return wake?.beat === "go" ? wake.at - ESCAPE_BREAK_MS - clockOffset : null;
 }
 
 /**
