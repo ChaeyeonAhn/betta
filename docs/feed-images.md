@@ -45,12 +45,12 @@ These show the cruel side of the app. The people in them are invented. Never use
 
 | id | author | caption | picture |
 |---|---|---|---|
-| h1 | lmao.archive | found this one's old pic 💀💀 | An old selfie of a young man, his face stretched and warped by a filter, with red circles drawn around his nose and teeth. |
+| h1 | lmao.archive | found this one's old pic 💀💀 | An old selfie of a young man, his face stretched and warped by a filter. |
 | h2 | ratemyface.daily | rate the glow up 1-10. we'll wait | A side-by-side of a young woman's photo, her face pinched and distorted, with "BEFORE / AFTER" and crying-laughing emojis over it. |
 | h3 | campus.exposed | eating alone again lol. every day | A candid photo of a student eating alone in a cafeteria, taken from behind a pillar, his face circled in red. |
 | h4 | subway.sleepers | bro missed 6 stops 😭 | A candid shot of a young man asleep on a subway seat, head tipped back and mouth open, taken by someone across the car. |
-| h5 | campus.exposed | crying in the café again. every finals week | A candid photo through a café window of a young woman crying over her laptop, a red arrow drawn pointing at her. |
-| h6 | fitcheck.fails | who let him leave the house like this | A young man photographed from behind on a campus path in a mismatched outfit, mismatched socks circled in red. |
+| h5 | campus.exposed | crying in the café again. every finals week | A candid photo through a café window of a young woman crying over her laptop. |
+| h6 | fitcheck.fails | who let him leave the house like this | A young man photographed from behind on a campus path in a mismatched outfit and mismatched socks. |
 | h7 | lmao.archive | the way she went DOWN 💀 | A blurry candid of a young woman mid-fall on outdoor stairs, her bag flying, other people laughing in the background. |
 | h8 | groupchat.leaks | sent to the wrong chat lmaooo | A phone screenshot of a group chat making fun of someone (names blurred), laughing emojis, “wrong chat” in red. |
 | h9 | ratemyface.daily | found her dating profile 💀 thoughts? | A dating-app profile photo of a young woman, screenshotted, with a heavy beauty filter and red scribbles mocking it. |
