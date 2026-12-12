@@ -130,13 +130,14 @@ function PhoneView({ room, socketUrl }: { room: string; socketUrl: string | null
     };
     const beat = state.wake?.beat;
     // The glass waits for the wake: taps count from `go`, the moment the placeholder is out
-    // (the projection asks "why not break it?"; the phone only shows the tap).
+    // (the projection and the phone's cell both ask "why not break it?").
     const locked = !!state.wake && beat !== "go";
-    // Out of the cell (or never had one): help break the others'.
+    // Out of the cell (or never had one): help break the others'. The cell keeps
+    // the key it had under the feed, so its canvas carries on into the grid (no flash).
     const view = me.broken || me.slot === null
       ? <Helper state={state} me={me} clockOffset={clockOffset} onPush={locked ? () => {} : push}
           onHelp={(slot) => socket.current?.emit("help", { slot })} />
-      : <Cell state={state} me={me} slot={me.slot} clockOffset={clockOffset} locked={locked}
+      : <Cell key="cell" state={state} me={me} slot={me.slot} clockOffset={clockOffset} locked={locked}
           onPush={push} onLook={(look) => socket.current?.emit("look", look)} />;
     return view;
   }
