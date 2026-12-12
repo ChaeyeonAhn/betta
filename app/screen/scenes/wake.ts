@@ -11,10 +11,11 @@ export const ENTER_MS = (WAKE_BEAT_MS.enter ?? 6000) - ENTER_DELAY_MS;
 
 /**
  * The placeholder's breakout, ms into the `escape` beat: a crack at each of
- * these (cracks.ts draws one more line each), a still moment, then the glass
- * gives way at ESCAPE_BREAK_MS (lib/protocol.ts, where `escape` ends) and the fish is out.
+ * these (cracks.ts draws one more line each), coming faster and faster (1.2 s
+ * apart, then 0.3 s), then the glass gives way at ESCAPE_BREAK_MS (lib/protocol.ts,
+ * where `escape` ends) and the fish is out.
  */
-export const ESCAPE_CRACKS_MS = [1800, 3900, 5550, 6900, 7950, 8850];
+export const ESCAPE_CRACKS_MS = [800, 2000, 2850, 3450, 3850, 4150];
 export { ESCAPE_BREAK_MS };
 /** Its swim to the glass after that, this many times slower than a visitor's freed betta. */
 export const ESCAPE_SLOWER = 1.5;

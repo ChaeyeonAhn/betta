@@ -196,7 +196,7 @@ export const WAKE_TEXT = {
  * The placeholder's breakout, ms into the `escape` beat: its glass cracks line by
  * line (app/screen/scenes/wake.ts ESCAPE_CRACKS_MS), then gives way here, and that is `go`.
  */
-export const ESCAPE_BREAK_MS = 10_800;
+export const ESCAPE_BREAK_MS = 4_500;
 /** How long each timed beat lasts. `look` ends on the room (below); `go` lasts until the walls are down. */
 export const WAKE_BEAT_MS: Partial<Record<WakeBeat, number>> = {
   enter: 10_000,
