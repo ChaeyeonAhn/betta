@@ -12,7 +12,8 @@
 // around at the cells beside, above and behind, the projection's own grid.
 // Where the phone looks goes to the projection (the cell shakes there), and
 // looking around long enough in the wake cracks the glass by itself. Once
-// `locked` lifts (go), a tap, a shake, or looking around (counted on the
+// `locked` lifts (go), "why not break it?" is typed in the middle, as on the
+// projection, and a tap, a shake, or looking around (counted on the
 // server, LOOK_PUSH_DEG) pushes on the front glass, which cracks; nothing on
 // the screen says so. Once it breaks, the phone becomes the Helper.
 
@@ -36,6 +37,8 @@ const LOOK_SEND_MS = 100;
 const LOOK_SEND_DEG = 0.5;
 /** "look around." stays this long once typed. */
 const LOOK_TEXT_HOLD_MS = 5000;
+/** "why not break it?" (go) stays this long once typed. */
+const QUESTION_TEXT_HOLD_MS = 5000;
 
 export function Cell({ state, me, slot, clockOffset, locked, onPush, onLook }: {
   state: SessionState;
@@ -141,6 +144,9 @@ export function Cell({ state, me, slot, clockOffset, locked, onPush, onLook }: {
       </BettaVisual>
       {beat === "look" && <Subtitle key={wakeAt} text={WAKE_TEXT.look} from={wakeAt}
         hold={wakeTypedAfter(WAKE_TEXT.look) + LOOK_TEXT_HOLD_MS} place="center" />}
+      {/* The projection's question, here too, on the same thud a letter and the same clock. */}
+      {beat === "go" && <Subtitle key={wakeAt} text={WAKE_TEXT.question} from={wakeAt}
+        hold={wakeTypedAfter(WAKE_TEXT.question) + QUESTION_TEXT_HOLD_MS} place="center" voice="thud" />}
       {hint && <Hint kind={hint} size={64} className={styles.hint} />}
       {tappable && (
         <div className={styles.gauge}>
