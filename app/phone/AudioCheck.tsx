@@ -2,11 +2,11 @@
 
 // A small readout of the phone's sound, shown only with ?debug=audio in the URL:
 // the audio context's state, the piano's (loading, ready, how many bars it has
-// played, any error), and buttons to play a test chord and a bubble. For
+// played, any error), how often the sound has dropped out, and buttons to play a test chord and a bubble. For
 // finding out on a real phone why something can't be heard.
 
 import { useEffect, useState } from "react";
-import { audioContext, loadSound, playSound } from "@/app/_components/sound";
+import { audioContext, audioDrops, loadSound, playSound } from "@/app/_components/sound";
 import { audioStatus as pianoStatus, testPiano } from "@/app/_components/ensemble";
 
 export function AudioCheck() {
@@ -23,7 +23,7 @@ export function AudioCheck() {
       border: "1px solid #fff", font: "11px/1.5 ui-monospace, Menlo, monospace", pointerEvents: "auto",
     }}>
       <div>ctx {ctx.state} · {ctx.sampleRate}Hz · t {ctx.currentTime.toFixed(1)}</div>
-      <div>session {session}</div>
+      <div>session {session} · drops {audioDrops.count}{audioDrops.last && ` (${audioDrops.last})`}</div>
       <div>piano {pianoStatus.stage} · bars {pianoStatus.bars}</div>
       {pianoStatus.error && <div style={{ maxWidth: 260, wordBreak: "break-all" }}>err {pianoStatus.error}</div>}
       <div style={{ display: "flex", gap: 6, marginTop: 6 }}>

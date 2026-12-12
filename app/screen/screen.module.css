@@ -119,6 +119,11 @@
   white-space: nowrap;
 }
 
+.panelActions button[aria-pressed="true"] {
+  background: #fff;
+  color: #000;
+}
+
 .panelNote {
   margin: 0;
   opacity: 0.6;

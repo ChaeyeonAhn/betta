@@ -11,26 +11,62 @@ const MAX_VOICES = 6;
 let voices = 0;
 
 export function audioContext(): AudioContext {
-  ctx ??= new AudioContext();
+  if (!ctx) {
+    ctx = new AudioContext();
+    const c = ctx;
+    // Count each time the sound stops after it had been playing (iOS: a call, the lock
+    // screen, another app's sound), for the audio check (?debug=audio).
+    let ran = false;
+    c.addEventListener("statechange", () => {
+      if (c.state === "running") ran = true;
+      else if (ran) {
+        audioDrops.count++;
+        audioDrops.last = c.state;
+      }
+    });
+  }
   return ctx;
 }
 
+/** How often the sound stopped after playing, and the state it stopped in. */
+export const audioDrops = { count: 0, last: "" };
+
 let master: GainNode | null = null;
+let ceiling: DynamicsCompressorNode | null = null;
 let volume = 1;
 const volumeListeners = new Set<(volume: number) => void>();
 
-/** Where every sound on the page goes: one gain for the room's volume (the projection's setup panel). */
+/**
+ * The last stop before the speakers, for this page's sounds and Tone's alike
+ * (tone.ts): a limiter, so a loud room volume squashes the peaks (a glass
+ * breaking over the music) instead of clipping them.
+ */
+export function limiter(): DynamicsCompressorNode {
+  if (!ceiling) {
+    const c = audioContext();
+    ceiling = c.createDynamicsCompressor();
+    ceiling.threshold.value = -3;
+    ceiling.knee.value = 0;
+    ceiling.ratio.value = 20;
+    ceiling.attack.value = 0.002;
+    ceiling.release.value = 0.15;
+    ceiling.connect(c.destination);
+  }
+  return ceiling;
+}
+
+/** Where every sound on the page goes: one gain for the room's volume (the projection's setup panel), then the limiter. */
 export function output(): GainNode {
   if (!master) {
     const c = audioContext();
     master = c.createGain();
     master.gain.value = volume;
-    master.connect(c.destination);
+    master.connect(limiter());
   }
   return master;
 }
 
-/** 0 … 1.5. Tone's synths (chimes.ts) follow through onMasterVolume. */
+/** 0 … 6 (the projection: twice its setup panel's 0 … 300%). Tone's synths (chimes.ts) follow through onMasterVolume. */
 export function setMasterVolume(next: number) {
   volume = Math.max(0, next);
   if (master) master.gain.setTargetAtTime(volume, master.context.currentTime, 0.05);
@@ -51,11 +87,22 @@ export function unlockAudio() {
   // iOS 17+: play through the ringer switch, like media, instead of being muted by it.
   const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
   if (session) session.type = "playback";
-  const resume = () => {
+  // Any state but running ("suspended", or iOS's "interrupted" after a call, the lock
+  // screen or another app's sound) is woken by the next touch or key, and by coming back
+  // to the page. In a tap, one silent sample too: iOS may hand the sound back only once
+  // something actually plays in a gesture.
+  const resume = (event: Event) => {
     const c = audioContext();
-    if (c.state === "suspended") void c.resume();
+    if (c.state === "running" || c.state === "closed") return;
+    void c.resume().catch(() => {});
+    if (event.type === "visibilitychange" || event.type === "pageshow") return;
+    const silent = c.createBufferSource();
+    silent.buffer = c.createBuffer(1, 1, c.sampleRate);
+    silent.connect(output());
+    silent.start();
   };
-  for (const type of ["pointerdown", "touchend", "keydown"]) window.addEventListener(type, resume);
+  for (const type of ["pointerdown", "touchstart", "touchend", "click", "keydown", "pageshow"]) window.addEventListener(type, resume);
+  document.addEventListener("visibilitychange", (event) => { if (!document.hidden) resume(event); });
 }
 
 /** Half a second of silence as a WAV (8 kHz, 8-bit mono, so 128 is the zero line). */
@@ -120,7 +167,8 @@ const RESUME_GRACE_MS = 200;
 export function playSound(buffer: AudioBuffer, options: { rate?: number; gain?: number; pan?: number } = {}) {
   const c = audioContext();
   if (c.state === "running") start(c, buffer, options);
-  else if (c.state === "suspended") {
+  // "suspended", or iOS's "interrupted": wake it, and play if it comes back at once.
+  else if (c.state !== "closed") {
     const asked = performance.now();
     c.resume()
       .then(() => {

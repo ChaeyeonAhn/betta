@@ -25,6 +25,11 @@
 // between. Every instrument keeps playing underneath once started, so a fade
 // in always comes in mid-phrase, never cold. Bars are scheduled a little ahead
 // on the audio clock, so the timing holds even when the page is busy.
+//
+// Each instrument plays through one of two lanes (two Samplers on the same
+// samples): a change of progression (setGrand) starts its first bar at once
+// on the other lane and fades the old one out, and with it the old bar's notes
+// already scheduled, so the two progressions never clash.
 
 import type * as ToneModule from "tone";
 import { audioContext } from "./sound";
@@ -33,6 +38,9 @@ import { loadTone } from "./tone";
 /** One step (s), four to a bar. */
 const STEP = 3;
 const BAR = STEP * 4;
+/** The open tank's first bar: the strings come in this long after the bass (s), with this short a swell. */
+const OPEN_STRINGS_AFTER = 1;
+const OPEN_STRINGS_ATTACK = 0.5;
 /** Schedule each bar this far ahead of the clock (s), checking this often (ms). */
 const AHEAD = 1.5;
 const CHECK_MS = 250;
@@ -141,7 +149,7 @@ const INSTRUMENTS: Record<Voice, Instrument> = {
   piano: {
     baseUrl: "/audio/piano/",
     urls: urls(["C3", "Ds3", "Fs3", "A3", "C4", "Ds4", "Fs4", "A4", "C5", "Ds5", "Fs5", "A5"]),
-    volume: -22,
+    volume: -16,
     release: 3,
     play(sampler, chord, _bar, at) {
       // The chord's low note, soft, held under the whole bar and a little past it.
@@ -199,19 +207,22 @@ const INSTRUMENTS: Record<Voice, Instrument> = {
     attack: 2.6,
     release: 4,
     lowpass: 2400,
-    play(sampler, chord, _bar, at) {
+    play(sampler, chord, bar, at) {
+      // The open tank's first bar: the strings come in a second after the bass, swelling at once.
+      const first = grand && bar === 0;
+      const start = first ? at + OPEN_STRINGS_AFTER : at;
       // The pad: two low notes of the chord (at or above the violin's G3), held for the bar.
       const pad = [chord.notes[1], chord.notes[2]].map((note) => (midi(note) < midi("G3") ? octave(note, 1) : note));
       for (const note of pad) {
-        sampler.attack = 2.6;
-        sampler.triggerAttackRelease(note, BAR * 1.05, at + Math.random() * 0.3, 0.24);
+        sampler.attack = first ? OPEN_STRINGS_ATTACK : 2.6;
+        sampler.triggerAttackRelease(note, BAR * 1.05, start + Math.random() * 0.3, 0.24);
       }
       // The line on top: a new note each half bar, each swelling a little differently.
       for (let half = 0; half < 2; half++) {
         const note = nextLineNote(chord);
-        const when = at + half * (BAR / 2) + Math.random() * 0.4;
+        const when = (half === 0 ? start : at + BAR / 2) + Math.random() * 0.4;
         const velocity = 0.28 + Math.random() * 0.12;
-        sampler.attack = 1.2 + Math.random() * 1.4;
+        sampler.attack = first && half === 0 ? OPEN_STRINGS_ATTACK : 1.2 + Math.random() * 1.4;
         sampler.triggerAttackRelease(note, BAR * 0.6, when, velocity);
         // In the open tank, the line doubled an octave down: fuller, not louder.
         if (grand) sampler.triggerAttackRelease(octave(note, -1), BAR * 0.6, when + 0.08, velocity * 0.8);
@@ -246,7 +257,13 @@ const INSTRUMENTS: Record<Voice, Instrument> = {
   },
 };
 
-type Loaded = { sampler: ToneModule.Sampler; level: ToneModule.Gain };
+/** One of an instrument's two lanes: a Sampler and the gain that fades it out when the progression changes. */
+type Lane = { sampler: ToneModule.Sampler; gain: ToneModule.Gain };
+type Loaded = { lanes: [Lane, Lane]; level: ToneModule.Gain };
+/** The lane the music is on now (0 or 1); setGrand moves it to the other. */
+let lane = 0;
+/** How fast each instrument's old lane fades out when the progression changes (s): the bass at once, the strings gently. */
+const LANE_FADE: Record<Voice, number> = { piano: 1, strings: 1.5, harp: 1, bass: 0.2 };
 
 /** What the music is doing, for the phone's audio check (`?debug=audio`). */
 export const audioStatus = { stage: "idle" as "idle" | "loading" | "ready" | "failed", bars: 0, error: "" };
@@ -274,19 +291,26 @@ function load(voice: Voice): Promise<Loaded> {
   promise = room().then(({ Tone, reverb }) => new Promise<Loaded>((resolve, reject) => {
     const level = new Tone.Gain(wanted[voice]).connect(reverb);
     const filter = spec.lowpass ? new Tone.Filter(spec.lowpass, "lowpass").connect(level) : null;
-    const sampler = new Tone.Sampler({
+    // The samples once; both lanes' Samplers play the same buffers.
+    const buffers = new Tone.ToneAudioBuffers({
       urls: spec.urls,
       baseUrl: spec.baseUrl,
-      attack: spec.attack ?? 0,
-      release: spec.release,
-      volume: spec.volume,
       onload: () => {
+        const makeLane = (on: boolean): Lane => {
+          const gain = new Tone.Gain(on ? 1 : 0).connect(filter ?? level);
+          const sampler = new Tone.Sampler({
+            urls: Object.fromEntries(Object.keys(spec.urls).map((note) => [note, buffers.get(note)])),
+            attack: spec.attack ?? 0,
+            release: spec.release,
+            volume: spec.volume,
+          }).connect(gain);
+          return { sampler, gain };
+        };
         if (voice === "piano") audioStatus.stage = "ready";
-        resolve({ sampler, level });
+        resolve({ lanes: [makeLane(lane === 0), makeLane(lane === 1)], level });
       },
       onerror: reject,
     });
-    sampler.connect(filter ?? level);
   }));
   promise.catch((error) => {
     loading.delete(voice);
@@ -321,7 +345,7 @@ export function setLevels(levels: Levels, seconds: number) {
 
 let playing: ReturnType<typeof setInterval> | null = null;
 
-/** The open tank's music (true) or the rest's: the next bar starts the matching progression from its top. */
+/** The open tank's music (true) or the rest's: the matching progression starts from its top at once, on the other lane. */
 let restart = false;
 export function setGrand(on: boolean) {
   if (on === grand) return;
@@ -346,19 +370,33 @@ export function startEnsemble() {
     // The clock follows the piano; each other instrument joins the bars once its samples are in.
     void load("piano").then(() => {
       const now = ctx.currentTime;
+      if (restart) {
+        // Not at the next bar but now: the old lane fades out, notes already scheduled on it
+        // included, and the new progression's first bar starts on the other.
+        restart = false;
+        bar = 0;
+        const old = lane;
+        const next = 1 - lane;
+        lane = next;
+        for (const voice of VOICES) {
+          void loading.get(voice)?.then(({ lanes }) => {
+            fadeLane(lanes[old].gain, 0, now, LANE_FADE[voice]);
+            fadeLane(lanes[next].gain, 1, now, 0.05);
+          }).catch(() => {});
+        }
+        nextAt = now + 0.1;
+      }
       if (nextAt === null || nextAt < now) nextAt = now + 0.3;
       while (nextAt < now + AHEAD) {
-        if (restart) {
-          bar = 0;
-          restart = false;
-        }
         const chords = grand ? GRAND : CHORDS;
         const chord = chords[bar % chords.length];
         for (const voice of VOICES) {
           const at = nextAt;
           const which = bar;
           const ready = loading.get(voice);
-          void ready?.then(({ sampler }) => {
+          const on = lane;
+          void ready?.then(({ lanes }) => {
+            const { sampler } = lanes[on];
             if (sampler.loaded) INSTRUMENTS[voice].play(sampler, chord, which, at);
           }).catch(() => {});
         }
@@ -370,6 +408,12 @@ export function startEnsemble() {
   }, CHECK_MS);
 }
 
+function fadeLane(gain: ToneModule.Gain, to: number, now: number, seconds: number) {
+  gain.gain.cancelScheduledValues(now);
+  gain.gain.setValueAtTime(gain.gain.value, now);
+  gain.gain.linearRampToValueAtTime(to, now + seconds);
+}
+
 /** Stops scheduling; the notes already sounding ring out. */
 export function stopEnsemble() {
   if (!playing) return;
@@ -379,9 +423,9 @@ export function stopEnsemble() {
 
 /** The audio check's test: one loud piano chord now, whatever else is going on. */
 export function testPiano() {
-  void load("piano").then(({ sampler, level }) => {
+  void load("piano").then(({ lanes, level }) => {
     const now = level.context.currentTime;
     level.gain.setValueAtTime(1, now);
-    sampler.triggerAttackRelease(["D4", "F#4", "A4"], 1.5, now, 1);
+    lanes[lane].sampler.triggerAttackRelease(["D4", "F#4", "A4"], 1.5, now, 1);
   }).catch(() => {});
 }

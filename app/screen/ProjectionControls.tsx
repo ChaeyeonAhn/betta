@@ -1,7 +1,8 @@
 "use client";
 
 // The projection's setup panel: P opens it in the middle of the window and P
-// closes it. Size, position, brightness and volume, plus the player count.
+// closes it. Size, position, brightness and volume, plus the player count, and
+// a sound test (the tank's hum and the strings, while the panel is open).
 //
 // It keeps its own state and writes the frame's CSS variables straight onto
 // the frame element, so dragging a slider re-renders only this panel, never
@@ -21,7 +22,9 @@ const MAX_SCALE = 300;
 const MAX_OFFSET = 2000;
 const MIN_BRIGHTNESS = 50;
 const MAX_BRIGHTNESS = 200;
-const MAX_VOLUME = 150;
+const MAX_VOLUME = 300;
+/** The room's gain at 100%: everything twice as loud as it was mixed, for the venue's speakers (sound.ts limits the peaks). */
+const VOLUME_GAIN = 2;
 
 type Setup = { scaleX: number; scaleY: number; offsetX: number; offsetY: number; brightness: number; volume: number };
 
@@ -51,10 +54,12 @@ function apply(frame: HTMLElement, setup: Setup) {
   frame.style.setProperty("--frame-filter", setup.brightness === 100 ? "none" : `brightness(${setup.brightness / 100})`);
 }
 
-export function ProjectionControls({ frame, online, total }: {
+export function ProjectionControls({ frame, online, total, soundTest, onSoundTest }: {
   frame: RefObject<HTMLDivElement | null>;
   online: number;
   total: number;
+  soundTest: boolean;
+  onSoundTest: (on: boolean) => void;
 }) {
   const [setup, setSetup] = useState<Setup | null>(null);
   const [open, setOpen] = useState(false);
@@ -68,7 +73,7 @@ export function ProjectionControls({ frame, online, total }: {
   useEffect(() => {
     if (!setup) return;
     if (frame.current) apply(frame.current, setup);
-    setMasterVolume(setup.volume / 100);
+    setMasterVolume(VOLUME_GAIN * setup.volume / 100);
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(setup)); } catch {}
   }, [setup, frame]);
 
@@ -82,6 +87,11 @@ export function ProjectionControls({ frame, online, total }: {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+
+  // The sound test lasts only while the panel is open, so it can't be left on for the show.
+  useEffect(() => {
+    if (!open) onSoundTest(false);
+  }, [open, onSoundTest]);
 
   if (!open || !setup) return null;
   const change = (patch: Partial<Setup>) => setSetup((current) => tidy({ ...(current ?? INITIAL), ...patch }));
@@ -104,13 +114,16 @@ export function ProjectionControls({ frame, online, total }: {
       {slider("X", "offsetX", -MAX_OFFSET, MAX_OFFSET, signed(setup.offsetX))}
       {slider("Y", "offsetY", -MAX_OFFSET, MAX_OFFSET, signed(setup.offsetY))}
       {slider("Brightness", "brightness", MIN_BRIGHTNESS, MAX_BRIGHTNESS, `${setup.brightness}%`)}
-      {slider("Volume", "volume", 0, MAX_VOLUME, `${setup.volume}%`)}
+      {slider("Volume", "volume", 0, MAX_VOLUME, `${setup.volume}% · ×${(VOLUME_GAIN * setup.volume / 100).toFixed(1)}`)}
       <div className={styles.panelActions}>
         <button type="button" onClick={() => change({ scaleX: INITIAL.scaleX, scaleY: INITIAL.scaleY, offsetX: 0, offsetY: 0 })}>Initial setup</button>
         <button type="button" onClick={() => {
           const fit = Math.floor(100 * Math.min(window.innerWidth / STAGE_W, window.innerHeight / STAGE_H));
           change({ scaleX: fit, scaleY: fit, offsetX: 0, offsetY: 0 });
         }}>Fit to window</button>
+      </div>
+      <div className={styles.panelActions}>
+        <button type="button" aria-pressed={soundTest} onClick={() => onSoundTest(!soundTest)}>{soundTest ? "Stop sound test" : "Sound test"}</button>
       </div>
       <p className={styles.panelNote}>P closes · X drops disconnected phones</p>
     </div>

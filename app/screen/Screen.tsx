@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useBetta } from "@/hooks/useBetta";
-import { creak } from "@/app/_components/chimes";
+import { bloomRoom, creak } from "@/app/_components/chimes";
 import { preloadEnsemble, setGrand, setLevels, startEnsemble, stopEnsemble, VOICES, type Voice } from "@/app/_components/ensemble";
-import type { AdminCommand, Hello, Look, Reaction, SessionState } from "@/lib/protocol";
+import { GROW_MS, type AdminCommand, type Hello, type Look, type Reaction, type SessionState } from "@/lib/protocol";
 import { ProjectionControls } from "./ProjectionControls";
 import { Landing } from "./Landing";
 import { WaterBackdrop } from "@/app/_components/PaintedWater";
@@ -25,18 +25,23 @@ const MUSIC_FADE_OUT_S = 6;
  * The room's music by scene (ensemble.ts): which instruments play, and how long
  * after the scene starts each comes in (ms), so it grows as the work goes on.
  */
-const MUSIC: Record<"zoom" | "break" | "open", Partial<Record<Voice, number>>> = {
+const MUSIC: Record<"zoom" | "break" | "open" | "test", Partial<Record<Voice, number>>> = {
   zoom: { piano: 0 },
   break: { piano: 0, strings: 0 },
-  open: { piano: 0, strings: 0, harp: 0, bass: 0 },
+  open: { bass: 0, strings: 1000, harp: 4000, piano: 4000 },
+  // The setup panel's sound test, over the tank's hum.
+  test: { strings: 0 },
 };
 /**
- * The open tank opens up at once, over a short fade (OPEN_FADE_S): the bass
- * laid under everything, the strings big, the harp light, the piano quiet and
- * sparse (ensemble.ts), so it is grand and calm rather than bright.
+ * The open tank opens up at once (MUSIC.open, OPEN_FADE_S): the bass straight
+ * away under everything, the strings big a second later, then the harp light
+ * and the piano sparse (ensemble.ts), so it is grand and calm rather than bright.
  */
-const OPEN_LEVELS: Record<Voice, number> = { piano: 0.75, strings: 1.6, harp: 0.8, bass: 1.7 };
-const OPEN_FADE_S = 3;
+const OPEN_LEVELS: Record<Voice, number> = { piano: 1, strings: 1.6, harp: 0.8, bass: 1.7 };
+const OPEN_FADE_S: Record<Voice, number> = { bass: 0.3, strings: 1, harp: 3, piano: 3 };
+/** A betta becoming its adult within this long (ms) of the last one blooms softer in the room. */
+const BLOOM_CLOSE_MS = 3000;
+const BLOOM_CLOSE_GAIN = 0.6;
 const MAX_REACTIONS = 240;
 /** A phone turning this many degrees between two samples makes its cell creak; one creak at a time in the room. */
 const CREAK_DEG = 12;
@@ -94,14 +99,17 @@ export function Screen({ room, adminKey, socketUrl }: Props) {
   // The music is the room's, not the phones'. Silent through the feed; the piano comes in as
   // the camera pulls back over the filling grid (born, from fillAt); all of it fades out as each
   // phone swims into its own cell and looks around; the piano and strings come back as the
-  // glass breaks (escape, go); and the open tank opens up at once (a 3 s fade): the bass under
-  // everything, the strings big, harp light, the piano quiet and sparse, on its own progression
-  // (setGrand). A reset stops it.
-  const musicRunning = !!state && state.stage !== "lobby" && state.stage !== "input";
+  // glass breaks (escape, go); and the open tank opens up at once, its own progression from its
+  // first bar (setGrand): the bass under everything straight away, the strings big a second
+  // later, then the harp light and the piano. A reset stops it.
+  // The setup panel's sound test (ProjectionControls): the hum and the strings, while no scene has music of its own.
+  const [soundTest, setSoundTest] = useState(false);
+  const musicRunning = soundTest || (!!state && state.stage !== "lobby" && state.stage !== "input");
   const beat = state?.stage === "grid" ? state.wake?.beat : undefined;
   const scene = state?.stage === "born" && state.fillAt !== null ? "zoom"
     : state?.stage === "grid" && (beat === "escape" || beat === "go") ? "break"
     : state?.stage === "open" ? "open"
+    : soundTest ? "test"
     : null;
   useEffect(() => { preloadEnsemble(); }, []);
   useEffect(() => {
@@ -115,7 +123,7 @@ export function Screen({ room, adminKey, socketUrl }: Props) {
     const out = Object.fromEntries(VOICES.filter((voice) => !(voice in playing)).map((voice) => [voice, 0]));
     setLevels(out, MUSIC_FADE_OUT_S);
     const timers = (Object.entries(playing) as [Voice, number][]).map(([voice, after]) =>
-      setTimeout(() => setLevels({ [voice]: open ? OPEN_LEVELS[voice] : 1 }, open ? OPEN_FADE_S : MUSIC_FADE_IN_S), after));
+      setTimeout(() => setLevels({ [voice]: open ? OPEN_LEVELS[voice] : 1 }, open ? OPEN_FADE_S[voice] : MUSIC_FADE_IN_S), after));
     return () => timers.forEach(clearTimeout);
   }, [scene]);
 
@@ -176,6 +184,31 @@ export function Screen({ room, adminKey, socketUrl }: Props) {
 
   const players = state?.players ?? [];
   const online = players.filter((p) => p.connected).length;
+
+  // Each betta becoming its adult (revealAt + GROW_MS, as its phone blooms): a soft bloom in the
+  // room too, once per betta; one close behind another softer.
+  const reveals = JSON.stringify(players.flatMap(({ id, revealAt }) => (revealAt === null ? [] : [[id, revealAt]])));
+  const bloomed = useRef(new Set<string>());
+  const lastBloom = useRef(-Infinity);
+  useEffect(() => {
+    const timers = (JSON.parse(reveals) as [string, number][]).flatMap(([id, revealAt]) => {
+      const key = `${id}@${revealAt}`;
+      if (bloomed.current.has(key)) return [];
+      const wait = revealAt - clockOffset + GROW_MS - Date.now();
+      // Long past (the page opened mid-show): no sound.
+      if (wait < -1000) {
+        bloomed.current.add(key);
+        return [];
+      }
+      return [setTimeout(() => {
+        bloomed.current.add(key);
+        const now = performance.now();
+        bloomRoom(now - lastBloom.current < BLOOM_CLOSE_MS ? BLOOM_CLOSE_GAIN : 1);
+        lastBloom.current = now;
+      }, Math.max(0, wait))];
+    });
+    return () => timers.forEach(clearTimeout);
+  }, [reveals, clockOffset]);
   // One person icon per player on the landing pool; null until the first snapshot.
   const floaters = useMemo(
     () => (state ? state.players.map(({ id, connected }) => ({ id, connected })) : null),
@@ -238,7 +271,7 @@ export function Screen({ room, adminKey, socketUrl }: Props) {
         )}
       </div>
 
-      <ProjectionControls frame={frame} online={online} total={players.length} />
+      <ProjectionControls frame={frame} online={online} total={players.length} soundTest={soundTest} onSoundTest={setSoundTest} />
     </main>
   );
 }

@@ -10,6 +10,7 @@
 //   creak    a cell straining as its visitor looks around
 //   notify   a phone's notification, bright and unfiltered, to make the room look down
 //   bloom    the phone's betta becoming its adult: a low swell and a slow rising bell
+//   bloomRoom  the same moment on the projection, for each betta: one soft note of the music's key over a swell
 //   whoosh   the projection pulling back over the filling grid: sea wind rushing past, a high
 //            hiss sweeping down into a low swell and away ("pshhh…")
 //   cardIn   the betta card arriving: a short, sharp "tteu-ro-rong!", three quick high notes up, the last one accented
@@ -144,16 +145,19 @@ export function preloadChimes() {
 
 // A pentatonic run around the middle of the keyboard, so it reads as a bell and not a melody.
 const LETTER_NOTES = ["C4", "D4", "E4", "G4", "A4", "C5"];
+/** The subtitles' bells (chime, thud), louder than the rest of the kit's (+3 dB), to carry over the room. */
+const SUBTITLE_GAIN = 1.4;
+const subtitle = (velocity: number) => Math.min(1, velocity * SUBTITLE_GAIN);
 
 /** One typed letter. `index` picks the note, so the same line always rings the same way. */
 export function chime(index: number, last = false) {
   play(({ bell }, now) => {
     if (last) {
-      bell.triggerAttackRelease("G3", 1.4, now, 0.7);
+      bell.triggerAttackRelease("G3", 1.4, now, subtitle(0.7));
       return;
     }
     const note = LETTER_NOTES[(index * 7 + (index >> 2)) % LETTER_NOTES.length];
-    bell.triggerAttackRelease(note, 0.12, now, 0.35 + ((index * 37) % 10) / 30);
+    bell.triggerAttackRelease(note, 0.12, now, subtitle(0.35 + ((index * 37) % 10) / 30));
   });
 }
 
@@ -164,11 +168,11 @@ const LOW_LETTER_NOTES = ["C3", "D3", "E3", "G3", "A3", "C4"];
 export function thud(index: number, last = false) {
   play(({ bell }, now) => {
     if (last) {
-      bell.triggerAttackRelease("G2", 1.6, now, 0.8);
+      bell.triggerAttackRelease("G2", 1.6, now, subtitle(0.8));
       return;
     }
     const note = LOW_LETTER_NOTES[(index * 7 + (index >> 2)) % LOW_LETTER_NOTES.length];
-    bell.triggerAttackRelease(note, 0.16, now, 0.45 + ((index * 37) % 10) / 30);
+    bell.triggerAttackRelease(note, 0.16, now, subtitle(0.45 + ((index * 37) % 10) / 30));
   });
 }
 
@@ -263,6 +267,19 @@ export function bloom() {
   play(({ swell, bell }, now) => {
     swell.triggerAttackRelease(["D3", "A3"], 2.2, now, 0.5);
     ["D4", "A4", "D5", "F#5"].forEach((note, i) => bell.triggerAttackRelease(note, 0.6, now + 0.25 + i * 0.32, 0.55 - i * 0.06));
+  });
+}
+
+// The music's key (D major, ensemble.ts) as a pentatonic, each note with the one an octave down:
+// any of them over any chord, and several at once, still agree.
+const ROOM_BLOOM_NOTES = [["D3", "D4"], ["E3", "E4"], ["F#3", "F#4"], ["A3", "A4"], ["B3", "B4"], ["D4", "D5"]];
+
+/** A betta becoming its adult, on the projection: a soft swell and one bell, on a note picked at random. `gain` 0 … 1. */
+export function bloomRoom(gain = 1) {
+  const [low, high] = ROOM_BLOOM_NOTES[Math.floor(Math.random() * ROOM_BLOOM_NOTES.length)];
+  play(({ swell, bell }, now) => {
+    swell.triggerAttackRelease(low, 2.2, now, 0.45 * gain);
+    bell.triggerAttackRelease(high, 0.8, now + 0.2, 0.5 * gain);
   });
 }
 
