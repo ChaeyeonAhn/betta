@@ -45,3 +45,10 @@ Plan: `docs/plan.md`.
 - Vercel env: `SOCKET_URL` = the EC2 URL.
 - Projection: `https://betta-sigma.vercel.app/screen`. No key: any screen can drive the room.
 - Why not Railway: KAIST DNS returns SERVFAIL for `*.up.railway.app`, so phones on campus Wi‑Fi couldn't reach it.
+
+## On site
+
+1. Open the projection (`/screen`) in **Chrome**, not Safari.
+2. Plug in the Scarlett and make it the Mac's sound output (System Settings › Sound › Output) before opening the page.
+3. Press `P`: Sound test plays the tank's hum and the strings while the panel is open. Set the Volume there (100% is already twice the mix; the page limits the peaks).
+4. After a change to `lib/` or `server/`, `pnpm deploy:server`; after a change to the pages, deploy them to Vercel.
