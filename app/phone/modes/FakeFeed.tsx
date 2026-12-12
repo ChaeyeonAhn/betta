@@ -62,7 +62,6 @@ function readEvents(storageKey: string, roundId: string): FeedEvent[] {
 
 /** "you're all caught up!" stands alone this long before the feed leaves for the water. */
 const EXIT_LEAD_MS = 3500;
-const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /**
  * The way out once the feed is over: "caught" (the box alone), "leaving" (the
@@ -139,9 +138,10 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
       }, EXIT_LEAD_MS);
       return () => clearTimeout(timer);
     }
-    // The cube says when it is done (CubeExit onDone); without it (reduced motion, or no box), a plain fade.
-    if (exit === "leaving" && (reducedMotion() || !caughtBox)) {
-      const timer = setTimeout(() => setExit("gone"), reducedMotion() ? 900 : CUBE_EXIT_MS);
+    // The cube says when it is done (CubeExit onDone), whatever the phone's reduced-motion
+    // setting: it is the work's own move. Without a box to start from, a plain fade.
+    if (exit === "leaving" && !caughtBox) {
+      const timer = setTimeout(() => setExit("gone"), CUBE_EXIT_MS);
       return () => clearTimeout(timer);
     }
   }, [exit, caughtBox]);
@@ -310,7 +310,7 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
   const cardContent = active && card ? personalize(card.notice, ownName).card : undefined;
 
   return (
-    <div className={styles.root} data-exit={reducedMotion() ? "fade" : "cube"} data-phase={exit} data-under={under}>
+    <div className={styles.root} data-exit="cube" data-phase={exit} data-under={under}>
       {/* Behind the app from the moment it is over: the deep water it leaves for. */}
       {exit !== "none" && <div className={styles.water}><WaterBackdrop deep /></div>}
       <div className={styles.screen}>
@@ -410,7 +410,7 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
       {/* The moment the 45 seconds are up (before the server has even heard), until the phone goes dark. */}
       {(over || done) && <WakeModal kind="caught" />}
       </div>
-      {(exit === "leaving" || exit === "gone") && caughtBox && !reducedMotion() && <CubeExit box={caughtBox} onDone={() => setExit((phase) => (phase === "leaving" ? "gone" : phase))} />}
+      {(exit === "leaving" || exit === "gone") && caughtBox && <CubeExit box={caughtBox} onDone={() => setExit((phase) => (phase === "leaving" ? "gone" : phase))} />}
     </div>
   );
 }

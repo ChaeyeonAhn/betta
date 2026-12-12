@@ -264,10 +264,6 @@
   transition: opacity 250ms ease-out;
 }
 
-.root[data-exit="fade"][data-phase="leaving"] .screen {
-  animation: fadeOut 900ms ease-out forwards;
-}
-
 @keyframes fadeOut {
   to { opacity: 0; }
 }
