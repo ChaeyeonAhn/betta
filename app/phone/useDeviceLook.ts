@@ -34,10 +34,16 @@ function pose(alpha: number, beta: number, gamma: number): Look {
 const wrap = (deg: number) => ((deg + 540) % 360) - 180;
 const clamp = (v: number, limit: number) => Math.max(-limit, Math.min(limit, v));
 
-export function useDeviceLook({ clampYaw, onTap }: {
+export function useDeviceLook({ clampYaw, onTap, askOnTap = true }: {
   /** Keep yaw within ±this; turning further drags the origin along. Omit for a full turn. */
   clampYaw?: number;
   onTap?: () => void;
+  /**
+   * iOS: ask for the sensor on the next tap anywhere (default). The start screen
+   * passes false: it asks from its own button, and a listener added while the
+   * tap that mounted it is still bubbling would ask on that very tap.
+   */
+  askOnTap?: boolean;
 } = {}) {
   const look = useRef<Look>({ yaw: 0, pitch: 0 });
   const tap = useRef(onTap);
@@ -88,7 +94,7 @@ export function useDeviceLook({ clampYaw, onTap }: {
     // If access was granted earlier in this visit, events simply start; only
     // ask for a tap when nothing has arrived after a moment.
     let quiet: ReturnType<typeof setTimeout> | undefined;
-    if (Orientation?.requestPermission) {
+    if (Orientation?.requestPermission && askOnTap) {
       window.addEventListener("touchend", ask);
       window.addEventListener("click", ask);
       quiet = setTimeout(() => setNeedsTap(origin === null), 800);
@@ -100,7 +106,7 @@ export function useDeviceLook({ clampYaw, onTap }: {
       window.removeEventListener("touchend", ask);
       window.removeEventListener("click", ask);
     };
-  }, [clampYaw]);
+  }, [clampYaw, askOnTap]);
 
   const handlers = {
     onPointerDown: (e: PointerEvent) => {

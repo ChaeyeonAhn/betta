@@ -62,7 +62,8 @@ export function StartGate({ onStart }: { onStart: () => void }) {
 
 /** The second step: its own component, so the turn bubbles only listen from here on. */
 function DiveStep({ onTap }: { onTap: () => void }) {
-  const { look } = useDeviceLook({});
+  // Only the Tap button asks for motion (requestMotion), not the tap that brought this step up.
+  const { look } = useDeviceLook({ askOnTap: false });
   useTurnBubbles(look);
   return (
     <div className={styles.box}>
