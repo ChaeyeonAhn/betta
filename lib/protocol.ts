@@ -170,8 +170,8 @@ export type SessionState = {
  *           projection, and enough of it cracks the glass by itself
  *   escape  a grey placeholder cracks its glass and breaks out by itself
  *           (ESCAPE_BREAK_MS), on the projection and on the phones that see it
- *   go      the moment it is out: the projection types "why not break it?",
- *           the phones show only the tap, and it swims on to a visitor's glass
+ *   go      the moment it is out: the projection and the phones in their cells
+ *           type "why not break it?", and it swims on to a visitor's glass
  *
  * Taps count from `go`, and the GRID_MS deadline starts there.
  */
@@ -196,7 +196,7 @@ export const WAKE_TEXT = {
  * The placeholder's breakout, ms into the `escape` beat: its glass cracks line by
  * line (app/screen/scenes/wake.ts ESCAPE_CRACKS_MS), then gives way here, and that is `go`.
  */
-export const ESCAPE_BREAK_MS = 4_500;
+export const ESCAPE_BREAK_MS = 6_000;
 /** How long each timed beat lasts. `look` ends on the room (below); `go` lasts until the walls are down. */
 export const WAKE_BEAT_MS: Partial<Record<WakeBeat, number>> = {
   enter: 10_000,
