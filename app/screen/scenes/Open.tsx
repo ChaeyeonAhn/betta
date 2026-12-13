@@ -16,11 +16,11 @@
 // Two that collide are also knocked apart. Each meeting also sends up their
 // SNS icons in bubbles (meetBubbles.ts): one growing bubble shared by two alike
 // bettas swimming together, a small one each for two unlike ones.
-// The intro (OPEN_INTRO_MS, from this tank's first frame): the bettas come
-// from the grid gathered at the last glass to break (GRID_GATHER_MS, the
-// server), and as the grid fades they spread out from there, each at its own
-// speed and angle, curving a little, easing into their own swimming; steering
-// and meetings count only after it.
+// The intro (OPEN_INTRO_MS, from this tank's first frame): as the grid fades,
+// each betta spreads out from where the grid left it (away from the middle of
+// them all), at its own speed and angle, curving a little, easing into its own
+// swimming, so the walls coming down never cuts a swim short; steering and
+// meetings count only after it.
 // Once a visitor's phone turns into the betta card, their betta swims their
 // own steering again, easing in (steerReplay.ts), so the tank stays alive
 // while the room looks at its cards.
@@ -100,7 +100,7 @@ type Fish = {
   marks: (BettaMark & { from: string })[];
   /** Seconds spent swimming with each other betta, by id. */
   bonds: Map<string, number>;
-  /** The intro: its own way out from the gathering (angle, speed share, turn). */
+  /** The intro: its own way out from where the grid left it (angle, speed share, turn). */
   spread?: { angle: number; speed: number; curl: number };
 };
 

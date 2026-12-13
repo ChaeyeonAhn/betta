@@ -25,7 +25,6 @@ import {
   LOOK_MAX_MS,
   LOOK_MIN_MS,
   LOOK_PRESSURE,
-  GRID_GATHER_MS,
   OPEN_INTRO_MS,
   OPEN_MS,
   REVEAL_HOLD_MS,
@@ -117,8 +116,6 @@ const session = {
   wake: null as Omit<Wake, "pressure"> | null,
   /** Players gone longer than FADE_MS: off the projection, but their betta waits for them until the round resets. */
   departed: new Map<string, Player>(),
-  /** Grid stage, every glass broken: the tank opens at this time, once they have gathered at the last one (GRID_GATHER_MS). */
-  gatherUntil: null as number | null,
 };
 
 /** From `born` on, the room is past the feed: nobody scrolls one any more. */
@@ -183,12 +180,8 @@ function breakCell(owner: Player) {
   owner.effort = TAPS_PER_PLAYER;
   owner.breakRank = cells().filter((p) => p.broken).length;
   if (!closedCells().length) {
-    // The last one out: in the grid still, every freed betta swims to its glass;
-    // then the tank opens around them (the tick, at gatherUntil).
-    console.log("walls down: every cell broken, gathering");
-    for (const player of session.players.values()) if (isFree(player)) player.helping = owner.slot;
-    session.gatherUntil = Date.now() + GRID_GATHER_MS;
-    scheduleBroadcast();
+    console.log("walls down: every cell broken");
+    setStage("open");
     return;
   }
   for (const player of session.players.values()) {
@@ -299,7 +292,6 @@ function setStage(stage: Stage) {
   session.deadline = null;
   session.fillAt = null;
   session.wake = null;
-  session.gatherUntil = null;
   if (stage === "input") session.gridSize = Math.max(session.gridSize, session.players.size);
   for (const player of session.players.values()) settle(player);
   // Everyone is grown: placeholders fill every other cell while the camera pulls back, then the full grid holds.
@@ -645,8 +637,6 @@ io.on("connection", (socket) => {
 
 /** Push on a player's own glass, or, once they are out, the cell they are helping. */
 function pushGlass(player: Player, taps: number) {
-  // Every glass is broken and they are gathering: nothing left to push.
-  if (session.gatherUntil !== null) return;
   if (isFree(player) && cellAt(player.helping)?.broken !== false) player.helping = nearestClosed(player.slot);
   const cell = isFree(player) ? cellAt(player.helping) : player;
   if (!cell || cell.broken) return;
@@ -666,10 +656,19 @@ setInterval(() => {
     }
   }
   if (session.stage === "input") {
-    const active = [...session.players.values()].filter((player) => player.socketId);
-    // Everyone is done, and the last betta has had its moment.
-    const lastReveal = Math.max(0, ...active.map((player) => player.revealAt ?? 0));
-    if (active.length && active.every((player) => player.feedDone) && now >= lastReveal + GROW_MS + REVEAL_HOLD_MS) setStage("born");
+    const everyone = [...session.players.values()];
+    const active = everyone.filter((player) => player.socketId);
+    const here = active.length > 0 && active.every((player) => player.feedDone);
+    // Those here are done; the moment the last of their bettas is an adult, anyone whose phone
+    // dropped out before finishing is grown at once too (white if they did nothing), so the
+    // room keeps one cycle: every betta is an adult before the pull back.
+    const lastHere = Math.max(0, ...active.map((player) => player.revealAt ?? 0));
+    if (here && now >= lastHere + GROW_MS) {
+      for (const player of everyone) if (!player.socketId && !player.feedDone) finishFeed(player, true);
+    }
+    // The pull back waits for every betta that is still growing, a dropped phone's included.
+    const lastReveal = Math.max(0, ...everyone.filter((player) => player.feedDone).map((player) => player.revealAt ?? 0));
+    if (here && now >= lastReveal + GROW_MS + REVEAL_HOLD_MS) setStage("born");
   }
   if (session.stage === "born" && session.deadline && Date.now() >= session.deadline) {
     console.log("grid full: walls up");
@@ -682,11 +681,6 @@ setInterval(() => {
     const timed = WAKE_BEAT_MS[wake.beat];
     if (timed !== undefined ? since >= timed
       : wake.beat === "look" && since >= LOOK_MIN_MS && (wakePressure() >= LOOK_PRESSURE || since >= LOOK_MAX_MS)) nextBeat();
-  }
-  // Gathered at the last one out: the tank opens.
-  if (session.gatherUntil !== null) {
-    if (now >= session.gatherUntil) setStage("open");
-    return;
   }
   // Visitors who finish late, or whose cell went from under them, find a closed cell to help.
   for (const player of session.players.values()) {
