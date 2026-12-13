@@ -21,7 +21,7 @@ export type Post = {
   tag: FeedTag;
   author: string;
   text: string;
-  /** 0–1, tints the image block; mood posts carry the hue axis. */
+  /** 0–1, tints the image block. */
   hue: number;
   /** The first comments under it, as the feed previews them (often cruel). */
   comments?: { author: string; text: string }[];
@@ -128,26 +128,27 @@ export const MILESTONES: Post[] = [
 
 /**
  * Strangers' pages posting someone who never agreed to it: a face warped, a
- * candid shot taken behind their back, and people laughing under it.
+ * candid shot taken behind their back, and people laughing under it. Tagged
+ * `hate`: a like, share or comment here is joining in (lib/stats.ts, warmth).
  */
 export const HATE_POSTS: Post[] = [
-  { id: "h1", tag: "stranger", author: "lmao.archive", text: "found this one's old pic 💀💀", hue: 0.02,
+  { id: "h1", tag: "hate", author: "lmao.archive", text: "found this one's old pic 💀💀", hue: 0.02,
     comments: [{ author: "jess.lim", text: "what is that face 😭" }, { author: "tyler.b", text: "send this to everyone" }] },
-  { id: "h2", tag: "stranger", author: "ratemyface.daily", text: "rate the glow up 1-10. we'll wait", hue: 0.7,
+  { id: "h2", tag: "hate", author: "ratemyface.daily", text: "rate the glow up 1-10. we'll wait", hue: 0.7,
     comments: [{ author: "marcus.j", text: "glow down" }, { author: "chloe.w", text: "-2" }] },
-  { id: "h3", tag: "stranger", author: "campus.exposed", text: "eating alone again lol. every day", hue: 0.3,
+  { id: "h3", tag: "hate", author: "campus.exposed", text: "eating alone again lol. every day", hue: 0.3,
     comments: [{ author: "danny_park", text: "no friends arc" }, { author: "kev.nguyen", text: "i see him every day 😭" }] },
-  { id: "h4", tag: "stranger", author: "subway.sleepers", text: "bro missed 6 stops 😭", hue: 0.5,
+  { id: "h4", tag: "hate", author: "subway.sleepers", text: "bro missed 6 stops 😭", hue: 0.5,
     comments: [{ author: "ben.h", text: "the mouth 💀" }, { author: "lily.m", text: "i know him lmao" }] },
-  { id: "h5", tag: "stranger", author: "campus.exposed", text: "crying in the café again. every finals week", hue: 0.62,
+  { id: "h5", tag: "hate", author: "campus.exposed", text: "crying in the café again. every finals week", hue: 0.62,
     comments: [{ author: "sarah_k", text: "main character" }, { author: "emily.cho", text: "she does this for attention fr" }] },
-  { id: "h6", tag: "stranger", author: "fitcheck.fails", text: "who let him leave the house like this", hue: 0.15,
+  { id: "h6", tag: "hate", author: "fitcheck.fails", text: "who let him leave the house like this", hue: 0.15,
     comments: [{ author: "tyler.b", text: "the socks 😭😭" }, { author: "jess.lim", text: "send to his mom" }] },
-  { id: "h7", tag: "stranger", author: "lmao.archive", text: "the way she went DOWN 💀", hue: 0.08,
+  { id: "h7", tag: "hate", author: "lmao.archive", text: "the way she went DOWN 💀", hue: 0.08,
     comments: [{ author: "danny_park", text: "replayed this 40 times" }, { author: "chloe.w", text: "the bag flying 😭" }] },
-  { id: "h8", tag: "stranger", author: "groupchat.leaks", text: "sent to the wrong chat lmaooo", hue: 0.6,
+  { id: "h8", tag: "hate", author: "groupchat.leaks", text: "sent to the wrong chat lmaooo", hue: 0.6,
     comments: [{ author: "marcus.j", text: "imagine being the guy they're talking about" }, { author: "kev.nguyen", text: "who is it" }] },
-  { id: "h9", tag: "stranger", author: "ratemyface.daily", text: "found her dating profile 💀 thoughts?", hue: 0.95,
+  { id: "h9", tag: "hate", author: "ratemyface.daily", text: "found her dating profile 💀 thoughts?", hue: 0.95,
     comments: [{ author: "lily.m", text: "the filter is doing a lot" }, { author: "ben.h", text: "swipe left" }] },
 ];
 

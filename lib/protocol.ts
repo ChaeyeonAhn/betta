@@ -10,9 +10,9 @@ export type Stage = (typeof STAGES)[number];
 export type Phase = "waiting" | "input" | "caged" | "free" | "fading";
 
 export type Genome = {
-  hue: number; // 0–1 body colour, cool → warm
-  saturation: number; // 0–1 how ornate (selectively bred)
-  finLength: number; // 0–1 wanting to be seen
+  hue: number; // 0–1 body colour: warmth, cold blue → violet → warm red-orange
+  saturation: number; // 0–1 how clearly warm or cold (pale when lukewarm)
+  finLength: number; // 0–1 flaring: comparing with others and showing off
   boundary: number; // 0–1 personal space radius
   sociability: number; // 0–1 schooling tendency
   /** No feed to grow it from (joined or came back after the feed, having done none): drawn white, like the wake's placeholder. */
@@ -22,8 +22,12 @@ export type Genome = {
 /** The betta of a visitor who did no feed: every axis in the middle, drawn white (`blank`). */
 export const BLANK_GENOME: Genome = { hue: 0, saturation: 0, finLength: 0.65, boundary: 0.5, sociability: 0.5, blank: true };
 
-/** What a post or notification is about. Each tag feeds one or two genome axes (lib/genome.ts). */
-export type FeedTag = "brag" | "mood" | "friend" | "stranger" | "self";
+/**
+ * What a post or notification is about; what it counts toward is in lib/stats.ts.
+ * hate: strangers' pages mocking someone (HATE_POSTS); a like, share or comment
+ * there is joining in, and cools the betta (warmth), never counted as a plain like.
+ */
+export type FeedTag = "brag" | "mood" | "friend" | "stranger" | "self" | "hate";
 
 export type ReactionKind = "heart" | "happy" | "mad" | "message" | "share" | "serious" | "sad";
 export type Reaction = { roundId: string; playerId: string; kind: ReactionKind };
@@ -39,12 +43,13 @@ export type FeedEvent = {
    * accept / decline  a stranger's request    reply    answered a friend
    * close   closed a card without reacting    post     pressed "+ Post"
    * scroll  a post came into view for the first time (the card counts them)
+   * story   a story watched (ms): looking in on others, counted as comparison
    */
-  kind: "dwell" | "tap" | "ignore" | "like" | "accept" | "decline" | "reply" | "close" | "post" | "share" | "scroll";
+  kind: "dwell" | "tap" | "ignore" | "like" | "accept" | "decline" | "reply" | "close" | "post" | "share" | "scroll" | "story";
   tag: FeedTag;
   /** ms since the feed started. */
   t: number;
-  /** ms spent, for dwell. */
+  /** ms spent, for dwell and story. */
   ms?: number;
   /** 0–1 hue of the post, for dwell on mood posts. */
   hue?: number;
@@ -67,6 +72,8 @@ export type BettaStats = {
   shared: number;
   friendAnswered: number;
   friendIgnored: number;
+  /** Liked, shared or commented on a hate post: joining in (cools warmth). */
+  piledOn: number;
   strangerKeptOut: number;
   strangerLetIn: number;
   selfLooked: number;

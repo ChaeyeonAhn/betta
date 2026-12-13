@@ -521,8 +521,8 @@ io.on("connection", (socket) => {
     }
     for (const event of (Array.isArray(events) ? events : []).slice(0, 500)) {
       if (!event || !Number.isFinite(event.t) || event.t < 0 || event.t > FEED_MS
-        || event.t > elapsed + 1000 || !["dwell", "tap", "ignore", "like", "accept", "decline", "reply", "close", "post", "share", "scroll"].includes(event.kind)
-        || !["brag", "mood", "friend", "stranger", "self"].includes(event.tag)
+        || event.t > elapsed + 1000 || !["dwell", "tap", "ignore", "like", "accept", "decline", "reply", "close", "post", "share", "scroll", "story"].includes(event.kind)
+        || !["brag", "mood", "friend", "stranger", "self", "hate"].includes(event.tag)
         || (event.ms !== undefined && (!Number.isFinite(event.ms) || event.ms < 0 || event.ms > FEED_MS))
         || (event.hue !== undefined && (!Number.isFinite(event.hue) || event.hue < 0 || event.hue > 1))) continue;
       const id = event.id ?? JSON.stringify([event.kind, event.tag, event.t, event.ms, event.hue]);

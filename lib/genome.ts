@@ -1,41 +1,37 @@
 // Inputs → Genome. Runs on the server (server/index.ts imports it with .ts).
-// Every axis falls back to 0.5 when the visitor gave no signal for it.
+// The betta's looks come from the card's own scores (lib/stats.ts feedAxes),
+// so the fish and its card always say the same thing:
+//
+//   hue         warmth: cold blue → violet → warm red-orange
+//   saturation  how clearly warm or cold it is (lukewarm is pale)
+//   finLength   flaring, as a betta does at a rival: comparing with others
+//               (comparison) and showing off (visibility)
+//
+// boundary and sociability (how it moves in the open tank) still read the feed directly.
+// Every axis falls back to the middle when the visitor gave no signal for it.
 // The weights are first guesses; tune them after watching real runs.
 
 import type { FeedEvent, Genome } from "./protocol.ts";
+import { feedAxes, feedStats } from "./stats.ts";
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
 /** a / (a + b) with a neutral prior, so one event doesn't pin an axis to 0 or 1. */
 const ratio = (a: number, b: number, prior = 1) => (a + prior * 0.5) / (a + b + prior);
+/** Warmth 0 → this hue (blue), 1 → COLD_HUE + HUE_SPAN (red-orange), through violet. */
+const COLD_HUE = 0.62;
+const HUE_SPAN = 0.43;
+/** Comparison's share of the fins; the rest is visibility. */
+const FIN_COMPARISON = 0.6;
 
-/** What the visitor did in the 45s feed. */
+/** What the visitor did in the feed. */
 export function genomeFromFeed(events: FeedEvent[]): Genome {
   const count = (kind: FeedEvent["kind"], tag?: FeedEvent["tag"]) =>
     events.filter((e) => e.kind === kind && (tag === undefined || e.tag === tag)).length;
-  const dwell = (tag?: FeedEvent["tag"]) =>
-    events
-      .filter((e) => e.kind === "dwell" && (tag === undefined || e.tag === tag))
-      .reduce((sum, e) => sum + (e.ms ?? 0), 0);
+  const { warmth, visibility, comparison } = feedAxes(feedStats(events));
 
-  // hue: dwell-weighted average colour of the mood posts they lingered on.
-  // Hue is circular, so average on the unit circle.
-  let x = 0;
-  let y = 0;
-  for (const e of events) {
-    if (e.kind !== "dwell" || e.tag !== "mood" || e.hue === undefined) continue;
-    const w = e.ms ?? 0;
-    x += Math.cos(e.hue * 2 * Math.PI) * w;
-    y += Math.sin(e.hue * 2 * Math.PI) * w;
-  }
-  const hue = x === 0 && y === 0 ? 0.5 : ((Math.atan2(y, x) / (2 * Math.PI)) % 1 + 1) % 1;
-
-  // saturation (ornate / selectively bred): drawn to others' best versions.
-  const bragAttention = dwell("brag") / 1000 + count("like", "brag") * 2 + count("tap", "brag");
-  const otherAttention = (dwell() - dwell("brag")) / 1000 + count("like") - count("like", "brag");
-  const saturation = ratio(bragAttention, otherAttention, 4);
-
-  // finLength (wanting to be seen): posting, and opening news about yourself.
-  const finLength = clamp(ratio(count("tap", "self"), count("ignore", "self"), 2) * 0.7 + Math.min(count("post"), 2) * 0.15);
+  const hue = (COLD_HUE + warmth * HUE_SPAN) % 1;
+  const saturation = Math.abs(warmth - 0.5) * 2;
+  const finLength = FIN_COMPARISON * comparison + (1 - FIN_COMPARISON) * visibility;
 
   // boundary: keeping strangers out.
   const keepOut = count("decline", "stranger") + count("ignore", "stranger") * 0.5;
@@ -47,7 +43,7 @@ export function genomeFromFeed(events: FeedEvent[]): Genome {
   const ignoredAll = count("ignore");
   const sociability = ratio(answered * 2, ignoredAll, 3);
 
-  return { hue, saturation: clamp(saturation), finLength, boundary: clamp(boundary), sociability: clamp(sociability) };
+  return { hue, saturation: clamp(saturation), finLength: clamp(finLength), boundary: clamp(boundary), sociability: clamp(sociability) };
 }
 
 /** Euclidean distance in the 5 axes (hue taken around the circle), 0 … ~2.2. */

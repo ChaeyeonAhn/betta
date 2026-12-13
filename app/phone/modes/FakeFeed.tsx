@@ -19,6 +19,8 @@ type Banner = { notice: Notice; key: string; at: number };
 type Send = ClientToServer["feed"];
 
 const MORE_PX = 1200;
+/** A story shown shorter than this (a quick tap through) isn't recorded. */
+const STORY_MIN_MS = 300;
 const TAP_SOUND = "/audio/bubbles/bubble-cluster-phone.mp3";
 /** The name the visitor gives before the feed; notices use it. Kept on this phone only. */
 const NAME_KEY = "betta-name";
@@ -305,7 +307,8 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
       return next;
     });
   };
-  // A story opened from the row (only to look at; nothing is recorded).
+  // A story opened from the row: the time on each is recorded (comparison), and the posts
+  // under it stop counting their dwell while it covers them.
   const [story, setStory] = useState<number | null>(null);
   const cardContent = active && card ? personalize(card.notice, ownName).card : undefined;
 
@@ -342,7 +345,7 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
               onComment={(text) => comment(post, text)}
               onTap={pop}
               name={ownName}
-              deadline={active ? deadline : null}
+              deadline={active && story === null ? deadline : null}
               feedEnd={feedEnd}
               serverTime={serverTime}
               log={log}
@@ -350,7 +353,8 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
           ))}
         </main>
 
-        {active && story !== null && <StoryViewer start={story} onClose={() => setStory(null)} onStep={pop} />}
+        {active && story !== null && <StoryViewer start={story} onClose={() => setStory(null)} onStep={pop}
+          onWatch={(ms, tag) => { if (ms >= STORY_MIN_MS) log({ kind: "story", tag, ms: Math.round(ms) }); }} />}
 
         {/* Notifications, as the phone's own push banners: tap opens one, a flick up clears it. */}
         {active && (

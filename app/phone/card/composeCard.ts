@@ -40,10 +40,10 @@ export const cardDate = (date: Date) => date.toISOString().slice(0, 10);
 
 /** What each social axis means, for the phone's "?" (each reads a different part of what the visitor did). */
 export const AXIS_MEANING: Record<Axis, string> = {
-  warmth: "how often it answered friends, rather than letting them go",
+  warmth: "how often it answered friends, rather than letting them go or joining in when someone was mocked",
   guard: "how firmly it kept strangers out",
   visibility: "how much it looked at news about itself, and posted",
-  comparison: "how long it watched other people's best days",
+  comparison: "how long it watched other people's best days and their stories",
   contact: "how often it met other bettas in the open tank",
   drive: "how hard it tapped on the glass to get out",
 };
@@ -67,7 +67,7 @@ export const COUNT_MEANING: Record<Axis, string> = {
   warmth: "friends' messages, calls and posts it opened, answered or liked",
   guard: "follow requests from strangers it declined or let pass",
   visibility: "news about itself it opened, and things it posted or shared",
-  comparison: "seconds on other people's best days, plus likes and opens there",
+  comparison: "seconds on other people's best days and stories, plus likes and opens there",
   contact: "times it met another betta in the open tank",
   drive: "taps on the glass, its own or one it helped break",
 };

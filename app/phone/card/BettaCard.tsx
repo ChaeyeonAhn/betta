@@ -29,7 +29,7 @@ const at = (props: Record<string, number>) =>
 
 export const NO_STATS: BettaStats = {
   likes: 0, dismissed: 0, scrolled: 0, opened: 0, replied: 0, posted: 0, shared: 0,
-  friendAnswered: 0, friendIgnored: 0, strangerKeptOut: 0, strangerLetIn: 0, selfLooked: 0, bragAttention: 0,
+  friendAnswered: 0, friendIgnored: 0, piledOn: 0, strangerKeptOut: 0, strangerLetIn: 0, selfLooked: 0, bragAttention: 0,
   taps: 0, met: 0, breakRank: null, cells: 0,
 };
 

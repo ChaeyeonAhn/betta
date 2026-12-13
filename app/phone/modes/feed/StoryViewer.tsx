@@ -5,14 +5,15 @@
 // and how long ago, and a ×; their first post's picture filling the screen; a
 // "Send message" line, a heart and a send at the bottom (only shown). Each
 // plays STORY_MS and moves on to the next author; a tap on the right goes on,
-// on the left goes back; a pull down, the ×, or the end closes it. Nothing here
-// is recorded (the feed's stories are only to look at).
+// on the left goes back; a pull down, the ×, or the end closes it. The time on
+// each story is recorded (`onWatch`): looking in on others counts as comparison.
 
 import { useEffect, useRef, useState } from "react";
 import { AUTHORS, authorPhoto, postNumbers } from "./fakeCounts";
 import { HeartIcon, SendIcon } from "./icons";
 import { AuthorAvatar } from "./InstaChrome";
 import { POSTS } from "@/lib/feed";
+import type { FeedTag } from "@/lib/protocol";
 import styles from "./Insta.module.css";
 
 const STORY_MS = 5000;
@@ -20,12 +21,14 @@ const STORY_MS = 5000;
 const CLOSE_PX = 90;
 const TAP_SLOP = 10;
 
-export function StoryViewer({ start, onClose, onStep }: {
+export function StoryViewer({ start, onClose, onStep, onWatch }: {
   /** Index into AUTHORS of the story opened. */
   start: number;
   onClose: () => void;
   /** Every move to another story (the feed's bubble). */
   onStep: () => void;
+  /** Each stretch of a story played (ms), with its post's tag. */
+  onWatch: (ms: number, tag: FeedTag) => void;
 }) {
   const [index, setIndex] = useState(start);
   const [pull, setPull] = useState(0);
@@ -50,9 +53,11 @@ export function StoryViewer({ start, onClose, onStep }: {
     const timer = setTimeout(() => go(index + 1), STORY_MS - played.current.ms);
     return () => {
       clearTimeout(timer);
-      played.current.ms += performance.now() - from;
+      const ms = performance.now() - from;
+      played.current.ms += ms;
+      onWatch(ms, post.tag);
     };
-    // go reads only index and the callbacks.
+    // go and onWatch read only index, post and the callbacks.
   }, [index, held]);
 
   return (

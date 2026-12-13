@@ -15,7 +15,7 @@ export function CardPreview() {
       genome: { hue: r(), saturation: r(), finLength: r(), boundary: r(), sociability: r() },
       stats: {
         likes: n(14), dismissed: n(10), scrolled: n(60), opened: n(12), replied: n(5), posted: n(3), shared: n(4),
-        friendAnswered: n(8), friendIgnored: n(8), strangerKeptOut: n(5), strangerLetIn: n(5), selfLooked: n(5), bragAttention: n(25),
+        friendAnswered: n(8), friendIgnored: n(8), piledOn: n(4), strangerKeptOut: n(5), strangerLetIn: n(5), selfLooked: n(5), bragAttention: n(25),
         taps: n(60), met: n(14), breakRank: r() < 0.2 ? null : 1 + n(7), cells: 8,
       },
     });

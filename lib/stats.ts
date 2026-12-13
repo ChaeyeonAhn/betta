@@ -8,22 +8,27 @@ import type { BettaStats, FeedEvent, Genome } from "./protocol.ts";
 export function feedStats(events: FeedEvent[]) {
   const n = (test: (e: FeedEvent) => boolean) => events.filter(test).length;
   const of = (kind: FeedEvent["kind"], tag?: FeedEvent["tag"]) => n((e) => e.kind === kind && (tag === undefined || e.tag === tag));
-  const bragDwell = events.filter((e) => e.kind === "dwell" && e.tag === "brag").reduce((sum, e) => sum + (e.ms ?? 0), 0);
+  const ms = (test: (e: FeedEvent) => boolean) => events.filter(test).reduce((sum, e) => sum + (e.ms ?? 0), 0);
+  // Looking in on others: seconds on brag posts, and every story watched.
+  const looking = ms((e) => (e.kind === "dwell" && e.tag === "brag") || e.kind === "story");
+  // On a hate post, liking, sharing or commenting is joining in: counted apart, never as a plain like.
+  const plain = (kind: FeedEvent["kind"]) => n((e) => e.kind === kind && e.tag !== "hate");
   return {
-    likes: of("like"),
+    likes: plain("like"),
     // Every × and Close the visitor pressed (a banner timing out isn't a press).
     dismissed: n((e) => e.intent === true && (e.kind === "ignore" || e.kind === "close")),
     scrolled: of("scroll"),
     opened: of("tap"),
-    replied: of("reply"),
+    replied: plain("reply"),
     posted: of("post"),
-    shared: of("share"),
+    shared: plain("share"),
     friendAnswered: of("tap", "friend") + of("reply", "friend") + of("like", "friend"),
     friendIgnored: of("ignore", "friend") + of("close", "friend"),
+    piledOn: of("like", "hate") + of("share", "hate") + of("reply", "hate"),
     strangerKeptOut: of("decline", "stranger") + of("ignore", "stranger"),
     strangerLetIn: of("accept", "stranger") + of("tap", "stranger"),
     selfLooked: of("tap", "self"),
-    bragAttention: Math.round(bragDwell / 1000) + of("like", "brag") * 2 + of("tap", "brag"),
+    bragAttention: Math.round(looking / 1000) + of("like", "brag") * 2 + of("tap", "brag"),
   };
 }
 
@@ -39,22 +44,34 @@ const saturate = (v: number, half: number) => v / (v + half);
  * The six axes of the card's social graph, each 0–1. Each is read from a
  * different part of what the visitor did, so no two move together by construction:
  *
- *   warmth      friends' notices: answered (opened, replied, liked) vs let go
+ *   warmth      friends' notices: answered (opened, replied, liked) vs let go,
+ *               or joining in on a hate post (liked, shared, commented)
  *   guard       strangers' requests: kept out (declined, ignored) vs let in
  *   visibility  news about themselves opened, and posts made
- *   comparison  attention on others' best moments (brag posts: seconds, likes, opens)
+ *   comparison  attention on others' best moments (brag posts: seconds, likes,
+ *               opens) and on their stories (seconds)
+ *
+ * The betta's looks come from the same scores (lib/genome.ts): its colour from
+ * warmth, its fins from comparison and visibility.
  *   contact     meetings with other bettas in the open tank
  *   drive       taps on the glass in the grid (their own or a helped one's)
  */
 export const AXES = ["warmth", "guard", "visibility", "comparison", "contact", "drive"] as const;
 export type Axis = (typeof AXES)[number];
 
-export function socialAxes(stats: BettaStats): Record<Axis, number> {
+/** The axes the feed alone decides: the card's, and the betta's looks (lib/genome.ts). */
+export function feedAxes(stats: FeedStats) {
   return {
-    warmth: clamp(ratio(stats.friendAnswered, stats.friendIgnored, 2)),
+    warmth: clamp(ratio(stats.friendAnswered, stats.friendIgnored + stats.piledOn, 2)),
     guard: clamp(ratio(stats.strangerKeptOut, stats.strangerLetIn, 2)),
     visibility: clamp(saturate(stats.selfLooked + stats.posted * 2, 3)),
     comparison: clamp(saturate(stats.bragAttention, 8)),
+  };
+}
+
+export function socialAxes(stats: BettaStats): Record<Axis, number> {
+  return {
+    ...feedAxes(stats),
     contact: clamp(saturate(stats.met, 5)),
     drive: clamp(saturate(stats.taps, 20)),
   };
@@ -89,7 +106,7 @@ export function followCounts(genome: Genome, stats: BettaStats, seed: string) {
  * ("introvert diaries"), short, a little self-aware, one emoji.
  */
 const BIOS: Record<Axis, [high: string, low: string]> = {
-  warmth: ["golden retriever energy. i always text back 🐶", "texts back in 3–5 business days 📵"],
+  warmth: ["golden retriever energy. i always text back 🐶", "brutally honest. no filter 💀"],
   guard: ["close friends only 🔒", "open book. say hi 👋"],
   visibility: ["main character era ✨", "lurker since forever 👀"],
   comparison: ["chronically online, chronically comparing 📱", "offline is the new online 🌿"],
