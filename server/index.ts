@@ -34,7 +34,6 @@ import {
   TAPS_PER_PLAYER,
   STAGES,
   BLANK_GENOME,
-  REVEAL_GLOW_MS,
   type AdminCommand,
   type ClientToServer,
   type FeedEvent,
@@ -253,8 +252,9 @@ function finishFeed(player: Player, grown = false) {
   if (player.feedDone) return;
   player.feedDone = true;
   // The phone says it's all caught up, goes dark, then the betta shows here and there at once.
-  // Settled after the feed (`grown`): already an adult, its reveal long past.
-  player.revealAt = grown ? Date.now() - GROW_MS - REVEAL_GLOW_MS : Date.now() + CAUGHT_MS + DARK_MS;
+  // Grown at once (`grown`: a dropped phone, a late or no start, a late arrival): an adult now,
+  // its cell glowing in its neon from now on like everyone's did.
+  player.revealAt = grown ? Date.now() - GROW_MS : Date.now() + CAUGHT_MS + DARK_MS;
   setGenome(player, player.feed.length || player.feedStartedAt !== null ? genomeFromFeed(player.feed) : BLANK_GENOME);
   player.feedStats = feedStats(player.feed);
   pickNeon(player);

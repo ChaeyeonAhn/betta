@@ -41,7 +41,7 @@ import {
   ReplaceStencilOp,
   ShaderMaterial,
 } from "three";
-import { FILL_MS, TAPS_PER_PLAYER, type Genome, type ReactionKind } from "@/lib/protocol";
+import { FILL_MS, NEON_FADE_MS, TAPS_PER_PLAYER, type Genome, type ReactionKind } from "@/lib/protocol";
 import { BettaCanvas, stagePoint } from "./BettaCanvas";
 import { BettaModel } from "./BettaModel";
 import { crackLines } from "./cracks";
@@ -474,7 +474,10 @@ function NeonFrame({ points, glow }: { points: Point[]; glow: Glow }) {
     if (!object) return;
     const now = Date.now();
     const on = now >= span.current.from && now < span.current.until;
-    level.current = MathUtils.damp(level.current, on ? 1 : 0, on ? 2.6 : 1.5, Math.min(delta, 0.05));
+    // Up softly; down to nothing within NEON_FADE_MS of `until` (the pull back waits for that).
+    level.current = on ? MathUtils.damp(level.current, 1, 2.6, Math.min(delta, 0.05))
+      : now < span.current.from ? 0
+      : Math.min(level.current, Math.max(0, 1 - (now - span.current.until) / NEON_FADE_MS));
     object.visible = level.current > 0.01;
     object.children.forEach((child, i) => {
       const material = (child as Mesh).material as Material | undefined;

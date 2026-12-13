@@ -143,7 +143,13 @@ export const CAUGHT_MS = 7500;
 export const GROW_MS = 8000;
 export const DARK_MS = 4000;
 export const REVEAL_GLOW_MS = 12_000;
-export const REVEAL_HOLD_MS = 13_000;
+/** After REVEAL_GLOW_MS the neon fades out over this long, to nothing (GridTank NeonFrame). */
+export const NEON_FADE_MS = 3_000;
+/**
+ * The room moves on to `born` (the pull back) this long after the last betta is an adult:
+ * never before every neon has faded out completely, with half a second to spare.
+ */
+export const REVEAL_HOLD_MS = Math.max(13_000, REVEAL_GLOW_MS + NEON_FADE_MS + 500);
 
 /**
  * Input stage: the projection dives in, the cages appear one by one with their
