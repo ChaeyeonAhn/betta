@@ -37,7 +37,7 @@ const MUSIC: Record<"zoom" | "break" | "open" | "test", Partial<Record<Voice, nu
  * away under everything, the strings big a second later, then the harp light
  * and the piano sparse (ensemble.ts), so it is grand and calm rather than bright.
  */
-const OPEN_LEVELS: Record<Voice, number> = { piano: 1, strings: 1.6, harp: 0.8, bass: 1.7 };
+const OPEN_LEVELS: Record<Voice, number> = { piano: 1, strings: 1.6, harp: 1.2, bass: 1.7 };
 const OPEN_FADE_S: Record<Voice, number> = { bass: 0.3, strings: 1, harp: 3, piano: 3 };
 /** A betta becoming its adult within this long (ms) of the last one blooms softer in the room. */
 const BLOOM_CLOSE_MS = 3000;
