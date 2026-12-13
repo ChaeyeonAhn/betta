@@ -5,8 +5,10 @@ export const TANK_DEPTH = 1080;
 export const MAX_WAKES = 128;
 export const WAKE_LIFETIME = 3.6;
 const WAKE_INTERVAL = 0.24;
-const MAX_WAKE_SPEED = 68;
-const MAX_WATER_SPEED = 125;
+/** How big each betta's wake is, and how hard it pushes the others (and the traces that show it): 1 was the first tuning. */
+export const WAKE_SCALE = 1.4;
+const MAX_WAKE_SPEED = 68 * WAKE_SCALE;
+const MAX_WATER_SPEED = 125 + 68 * (WAKE_SCALE - 1);
 export type Swimmer = { vx: number; vy: number };
 type WakeSwimmer = Swimmer & { x: number; y: number; depth: number };
 export type WaterWake = {
@@ -73,8 +75,8 @@ export function advanceWakes(current: WaterCurrent, swimmers: Iterable<readonly 
     wake.y += drift.y * dt * 0.65;
     wake.depth = Math.max(0, Math.min(TANK_DEPTH, wake.depth + drift.depth * dt * 0.35));
     wake.strength *= Math.exp(-dt * 0.55);
-    wake.radius = 44 + wake.age * 18;
-    wake.length = 95 + wake.age * 28;
+    wake.radius = (44 + wake.age * 18) * WAKE_SCALE;
+    wake.length = (95 + wake.age * 28) * WAKE_SCALE;
     current.wakes[alive++] = wake;
   }
   current.wakes.length = alive;
@@ -91,9 +93,9 @@ export function advanceWakes(current: WaterCurrent, swimmers: Iterable<readonly 
     const dy = swimmer.vy / speed;
     current.wakes.push({
       id: ++current.wakeSerial, owner,
-      x: swimmer.x - dx * 68, y: swimmer.y - dy * 68, depth: swimmer.depth,
-      dx, dy, strength: Math.min(76, Math.max(8, (speed - 24) * 0.29)),
-      age: 0, radius: 44, length: 95,
+      x: swimmer.x - dx * 68 * WAKE_SCALE, y: swimmer.y - dy * 68 * WAKE_SCALE, depth: swimmer.depth,
+      dx, dy, strength: Math.min(76, Math.max(8, (speed - 24) * 0.29)) * WAKE_SCALE,
+      age: 0, radius: 44 * WAKE_SCALE, length: 95 * WAKE_SCALE,
     });
   }
   for (const owner of current.wakeEmitters.keys()) {
@@ -113,7 +115,7 @@ export function wakeAt(current: WaterCurrent, x: number, y: number, depth: numbe
     const dy = y - wake.y;
     const along = (dx * wake.dx + dy * wake.dy) / wake.length;
     const across = (-dx * wake.dy + dy * wake.dx) / wake.radius;
-    const vertical = (depth - wake.depth) / (115 + wake.age * 18);
+    const vertical = (depth - wake.depth) / ((115 + wake.age * 18) * WAKE_SCALE);
     const distance = along * along + across * across + vertical * vertical;
     if (distance >= 1) continue;
     const weight = (1 - distance) ** 2 * (1 - wake.age / WAKE_LIFETIME);

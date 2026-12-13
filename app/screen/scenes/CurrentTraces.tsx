@@ -4,7 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, type RefObject } from "react";
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, SRGBColorSpace } from "three";
 import { STAGE_H, STAGE_W } from "./gridLayout";
-import { TANK_CAMERA_DISTANCE, TANK_DEPTH, waterAt, type WaterCurrent } from "./waterCurrent";
+import { TANK_CAMERA_DISTANCE, TANK_DEPTH, WAKE_SCALE, waterAt, type WaterCurrent } from "./waterCurrent";
 
 const AMBIENT_TRACES = 48;
 const WAKE_TRACES = 144 * 3;
@@ -120,7 +120,7 @@ export function CurrentTraces({ current, sources }: {
         tint.convertLinearToSRGB();
         color = [tint.r, tint.g, tint.b];
       }
-      const intensity = Math.min(1, wake.strength / 70);
+      const intensity = Math.min(1, wake.strength / (70 * WAKE_SCALE));
       // Three separately advected parcels reveal the wake's width. The side
       // parcels sit within the force envelope, so its own curl spreads them.
       for (let strand = 0; strand < 3; strand++) {
@@ -134,7 +134,7 @@ export function CurrentTraces({ current, sources }: {
         trace.depth = wake.depth + side * (4 + variation * 5);
         trace.age = side === 0 ? 0 : 0.04 + variation * 0.13;
         trace.life = Math.max(0.5, 2.2 - wake.age + side * 0.16);
-        trace.width = (4.5 + intensity * 1.5) * (side === 0 ? 1 : 0.62);
+        trace.width = (4.5 + intensity * 1.5) * (side === 0 ? 1 : 0.62) * WAKE_SCALE;
         trace.opacity = (0.38 + intensity * 0.42) * (side === 0 ? 1 : 0.43);
         trace.color = color;
         trace.historyTime = 0;
