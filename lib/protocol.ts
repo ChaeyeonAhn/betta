@@ -151,6 +151,13 @@ export const REVEAL_HOLD_MS = 13_000;
  * like a notification and asks for a name.
  */
 export const CALL_MS = 20_000;
+/**
+ * The room waits only for feeds started within this long of the call. Anyone
+ * who starts later, or never does, grows up with the rest (from what they did
+ * by then, white if nothing) the moment the last waited-for betta is an adult,
+ * so from the pull back on the room goes together.
+ */
+export const START_WINDOW_MS = 30_000;
 
 export type SessionState = {
   roundId: string;

@@ -12,6 +12,7 @@ import { createServer as createHttpsServer } from "node:https";
 import { Server, type Socket } from "socket.io";
 import { lanAddresses } from "../lib/lan.ts";
 import {
+  CALL_MS,
   CAUGHT_MS,
   GROW_MS,
   DARK_MS,
@@ -26,6 +27,7 @@ import {
   LOOK_MIN_MS,
   LOOK_PRESSURE,
   OPEN_INTRO_MS,
+  START_WINDOW_MS,
   OPEN_MS,
   REVEAL_HOLD_MS,
   STIR_TAPS,
@@ -698,17 +700,22 @@ setInterval(() => {
   if (session.stage === "input") {
     const everyone = [...session.players.values()];
     const active = everyone.filter((player) => player.socketId);
-    const here = active.length > 0 && active.every((player) => player.feedDone);
-    // Those here are done; the moment the last of their bettas is an adult, anyone whose phone
-    // dropped out before finishing is grown at once too (white if they did nothing), so the
-    // room keeps one cycle: every betta is an adult before the pull back.
-    const lastHere = Math.max(0, ...active.map((player) => player.revealAt ?? 0));
-    if (here && now >= lastHere + GROW_MS) {
-      for (const player of everyone) if (!player.socketId && !player.feedDone) finishFeed(player, true);
+    // The room waits only for those here who started their feed within START_WINDOW_MS of the call
+    // (or for everyone here, if they all have started).
+    const startBy = session.stageAt + CALL_MS + START_WINDOW_MS;
+    const waited = active.filter((player) => player.feedStartedAt !== null && player.feedStartedAt <= startBy);
+    const ready = (now >= startBy || (active.length > 0 && active.every((player) => player.feedStartedAt !== null)))
+      && waited.every((player) => player.feedDone);
+    // The moment the last of their bettas is an adult, everyone else grows up at once: a phone
+    // that dropped out, one that started late or never did (from what they did by then, white if
+    // nothing). So the room keeps one cycle: every betta is an adult before the pull back.
+    const lastWaited = Math.max(0, ...waited.map((player) => player.revealAt ?? 0));
+    if (ready && now >= lastWaited + GROW_MS) {
+      for (const player of everyone) if (!player.feedDone) finishFeed(player, true);
     }
-    // The pull back waits for every betta that is still growing, a dropped phone's included.
+    // The pull back waits for every betta still growing, a dropped phone's included.
     const lastReveal = Math.max(0, ...everyone.filter((player) => player.feedDone).map((player) => player.revealAt ?? 0));
-    if (here && now >= lastReveal + GROW_MS + REVEAL_HOLD_MS) setStage("born");
+    if (ready && everyone.every((player) => player.feedDone) && now >= lastReveal + GROW_MS + REVEAL_HOLD_MS) setStage("born");
   }
   if (session.stage === "born" && session.deadline && Date.now() >= session.deadline) {
     console.log("grid full: walls up");
