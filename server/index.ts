@@ -25,6 +25,7 @@ import {
   LOOK_MAX_MS,
   LOOK_MIN_MS,
   LOOK_PRESSURE,
+  OPEN_INTRO_MS,
   OPEN_MS,
   REVEAL_HOLD_MS,
   STIR_TAPS,
@@ -224,7 +225,7 @@ const MAX_LOOK_STEP = 30;
 function setGenome(player: Player, genome: Genome) {
   player.genome = genome;
   // A late visitor who finishes while the tank is open swims in right away.
-  if (session.stage === "open") player.openUntil = Date.now() + OPEN_MS;
+  if (session.stage === "open") player.openUntil = Math.max(Date.now(), session.stageAt + OPEN_INTRO_MS) + OPEN_MS;
 }
 
 /** Reserve once, before the visitor presses OK; slots survive reconnects. */
@@ -329,7 +330,7 @@ function setStage(stage: Stage) {
     for (const player of session.players.values()) if (isFree(player)) player.helping = nearestClosed(null);
   }
   if (stage === "open") {
-    for (const player of session.players.values()) if (player.genome) player.openUntil = Date.now() + OPEN_MS;
+    for (const player of session.players.values()) if (player.genome) player.openUntil = Date.now() + OPEN_INTRO_MS + OPEN_MS;
   }
   console.log(`stage → ${stage}`);
   scheduleBroadcast();

@@ -27,7 +27,7 @@ const BUMP_REARM = BUMP * 1.4;
 const NEAR_REARM = NEAR * 1.3;
 const PAIR_COOLDOWN_MS = 6000;
 const MAX_PER_SECOND = 3;
-/** Fish leave the grid packed together: listen only once they've spread out. */
+/** Fish leave the grid packed together: listen only once they've spread out (Open passes its intro). */
 const SETTLE_MS = 3000;
 
 /** Swimming together: within this distance (past the widest personal space), */
@@ -44,7 +44,7 @@ type Fish = { x: number; depth: number; vx: number; vy: number; genome: Genome }
 type Pair = { near: boolean; bump: boolean; nearQuiet: number; bumpQuiet: number; together: number };
 export type Encounter = "bump" | "near" | "together" | null;
 
-export function createEncounters(start: number) {
+export function createEncounters(start: number, settle = SETTLE_MS) {
   const sounds = Promise.all([loadSound(CLUSTER), loadSound(GULP)]);
   sounds.catch((error) => console.warn("[betta] bubble sounds failed to load", error));
   const pairs = new Map<string, Pair>();
@@ -74,7 +74,7 @@ export function createEncounters(start: number) {
         pairs.set(key, { near: d < NEAR, bump: d < BUMP, nearQuiet: 0, bumpQuiet: 0, together: 0 });
         return null;
       }
-      const listening = now - start > SETTLE_MS;
+      const listening = now - start > settle;
       let event: Encounter = null;
 
       if (!p.bump && d < BUMP) {

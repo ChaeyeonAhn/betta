@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useBetta } from "@/hooks/useBetta";
 import { getPlayerId, shortTag } from "@/lib/playerId";
-import { CALL_MS, DARK_MS, GROW_MS, TAPS_PER_PLAYER, WAKE_TYPE_DELAY_MS, wakeTypedAfter, type ClientToServer, type Hello, type Steer } from "@/lib/protocol";
+import { CALL_MS, DARK_MS, GROW_MS, OPEN_INTRO_MS, TAPS_PER_PLAYER, WAKE_TYPE_DELAY_MS, wakeTypedAfter, type ClientToServer, type Hello, type Steer } from "@/lib/protocol";
 import { WaterBackdrop } from "@/app/_components/PaintedWater";
 import { unlockAudio } from "@/app/_components/sound";
 import { bloom, cardIn, crack, preloadChimes, shatter } from "@/app/_components/chimes";
@@ -147,7 +147,7 @@ function PhoneView({ room, socketUrl }: { room: string; socketUrl: string | null
   }
 
   if (state.stage === "open" && me.genome) {
-    return <TiltConsole onSteer={sendSteer} />;
+    return <TiltConsole onSteer={sendSteer} from={state.stageAt - clockOffset + OPEN_INTRO_MS} />;
   }
 
   // The lobby, and any moment in between: just the water to look around in.

@@ -5,9 +5,10 @@
 // betta swims that way); let go and it stops steering. No hint icon. A dot in
 // the ring shows the steering like a spirit level, and the arrow on the side
 // it leans to lights up. Sends {x, y} in -1…1 about 20 times a second; the
-// screen adds it as the strongest of the fish's forces.
+// screen adds it as the strongest of the fish's forces. Until `from` (the open
+// tank's intro, OPEN_INTRO_MS) the ring is dim and the finger steers nothing.
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Steer } from "@/lib/protocol";
 import styles from "./controls.module.css";
 
@@ -15,14 +16,27 @@ const RADIUS = 110;
 const SEND_MS = 50;
 const TAP_SLOP = 8;
 
-export function TiltConsole({ onSteer }: { onSteer: (steer: Steer) => void }) {
+export function TiltConsole({ onSteer, from = 0 }: {
+  onSteer: (steer: Steer) => void;
+  /** Local epoch ms the console wakes; before it, nothing is steered. */
+  from?: number;
+}) {
+  const [awake, setAwake] = useState(() => Date.now() >= from);
+  const isAwake = useRef(awake);
+  isAwake.current = awake;
+  useEffect(() => {
+    setAwake(Date.now() >= from);
+    if (Date.now() >= from) return;
+    const timer = setTimeout(() => setAwake(true), from - Date.now());
+    return () => clearTimeout(timer);
+  }, [from]);
   const pad = useRef<HTMLDivElement>(null);
   const dot = useRef<HTMLDivElement>(null);
   const arrows = useRef<(HTMLDivElement | null)[]>([]);
   const drag = useRef<{ x: number; y: number; moved: boolean; steer: Steer } | null>(null);
 
   // What the console says now: the finger while dragging, else nothing.
-  const current = (): Steer => (drag.current?.moved ? drag.current.steer : { x: 0, y: 0 });
+  const current = (): Steer => (isAwake.current && drag.current?.moved ? drag.current.steer : { x: 0, y: 0 });
 
   useEffect(() => {
     const timer = setInterval(() => onSteer(current()), SEND_MS);
@@ -78,7 +92,7 @@ export function TiltConsole({ onSteer }: { onSteer: (steer: Steer) => void }) {
       onPointerUp={() => { drag.current = null; }}
       onPointerCancel={() => { drag.current = null; }}
     >
-      <div ref={pad} className={styles.level} style={{ width: RADIUS * 2 + 40, height: RADIUS * 2 + 40 }}>
+      <div ref={pad} className={styles.level} data-awake={awake} style={{ width: RADIUS * 2 + 40, height: RADIUS * 2 + 40 }}>
         <div className={styles.ring} />
         <div className={styles.center} />
         {(["up", "right", "down", "left"] as const).map((side, i) => (

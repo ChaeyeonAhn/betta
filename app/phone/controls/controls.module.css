@@ -26,6 +26,12 @@
   position: relative;
   display: grid;
   place-items: center;
+  transition: opacity 600ms ease;
+}
+
+/* The open tank's intro: dim until the console wakes. */
+.level[data-awake="false"] {
+  opacity: 0.25;
 }
 
 .ring {

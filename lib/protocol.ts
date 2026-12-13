@@ -290,3 +290,10 @@ export const FILL_HOLD_MS = 12_000;
 export const RELEASE_TIMEOUT_MS = 30_000;
 /** Open stage: each visitor steers for this long, then gets their betta card. */
 export const OPEN_MS = 90_000;
+/**
+ * The open tank's first moments, before anyone steers: every betta gathers on
+ * the last to break out (the middle, if the walls came down on time), then
+ * they spread out (Open.tsx). The phones' consoles wake at its end, and
+ * OPEN_MS counts from there.
+ */
+export const OPEN_INTRO_MS = 5_000;
