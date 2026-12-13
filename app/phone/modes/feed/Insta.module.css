@@ -50,7 +50,7 @@
   font-size: calc(31px * var(--type, 1));
   line-height: 1;
   color: var(--ink);
-  transform: translateY(3px);
+  transform: translateY(1px);
 }
 
 /* Stories */
