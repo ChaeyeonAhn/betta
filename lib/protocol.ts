@@ -116,6 +116,12 @@ export type PlayerView = {
    * their phone at once: their feed ended CAUGHT_MS + DARK_MS before. Null until it ends.
    */
   revealAt: number | null;
+  /**
+   * 0–1 hue of this visitor's neon (their cell's glow as their betta shows, on the
+   * projection and their phone). Picked by the server as their feed ends, as far as
+   * it can from everyone else's, farthest from those whose bettas look alike. Null until then.
+   */
+  neon: number | null;
   /** For the betta card; null until the feed ends. */
   stats: BettaStats | null;
 };

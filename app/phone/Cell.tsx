@@ -58,7 +58,7 @@ export function Cell({ state, me, slot, clockOffset, locked, onPush, onLook }: {
   const wakeAt = wake ? wake.at - clockOffset : 0;
   // Everyone's betta, mine included, stays a grey fry until its reveal.
   const revealed = useRevealed(state.players, clockOffset);
-  const myColor = neonColor(state.roundId, slot);
+  const myColor = neonColor(state.roundId, slot, me.neon);
   // Growing up: the icons circle the fry from revealAt, then the adult and the neon.
   const growFrom = me.revealAt === null ? null : me.revealAt - clockOffset;
   const grow = growFrom === null || walls ? undefined : { from: growFrom, kinds: growIcons(me.stats) };

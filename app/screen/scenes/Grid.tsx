@@ -58,7 +58,7 @@ export function Grid({ state, leaving = false, reactions, clockOffset = 0, hando
           grow: player.revealAt === null || walls || leaving ? undefined
             : { from: player.revealAt - clockOffset, kinds: growIcons(player.stats) },
           glow: player.revealAt === null ? undefined : {
-            color: neonColor(state.roundId, player.slot),
+            color: neonColor(state.roundId, player.slot, player.neon),
             from: player.revealAt - clockOffset + GROW_MS,
             until: player.revealAt - clockOffset + GROW_MS + REVEAL_GLOW_MS,
           },

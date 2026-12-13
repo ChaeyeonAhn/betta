@@ -29,13 +29,13 @@ function hash01(text: string) {
 }
 
 /**
- * A visitor's neon colour. Seats are handed out at random, and each seat's hue
- * steps round the wheel by the golden ratio from a start the round picks, so
- * no two match, a seat keeps its colour as others arrive, and the projection
- * and every phone agree without asking the server.
+ * A visitor's neon colour: the hue the server picked as their feed ended
+ * (`neon`: far from everyone else's, farthest from bettas that look alike), so
+ * the projection and their phone agree. Before that (it isn't shown yet), the
+ * seat's hue stepped round the wheel by the golden ratio from a start the round picks.
  */
-export function neonColor(roundId: string, slot: number) {
-  const hue = (hash01(roundId) + slot * 0.6180339887) % 1;
+export function neonColor(roundId: string, slot: number, neon: number | null = null) {
+  const hue = neon ?? (hash01(roundId) + slot * 0.6180339887) % 1;
   return `hsl(${Math.round(hue * 360)}, 100%, 62%)`;
 }
 

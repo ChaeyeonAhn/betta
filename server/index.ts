@@ -96,6 +96,7 @@ type Player = {
   stirred: boolean;
   /** When the grown betta shows on the projection and the phone (protocol CAUGHT_MS). */
   revealAt: number | null;
+  neon: number | null;
   /** For the betta card: the feed's counts (when it ends), taps on glass, meetings in the open tank, which cell it was to break. */
   feedStats: FeedStats | null;
   taps: number;
@@ -147,6 +148,7 @@ function newPlayer(id: string): Player {
     look: null,
     stirred: false,
     revealAt: null,
+    neon: null,
     feedStats: null,
     taps: 0,
     met: 0,
@@ -253,9 +255,46 @@ function finishFeed(player: Player, grown = false) {
   player.revealAt = grown ? Date.now() - GROW_MS - REVEAL_GLOW_MS : Date.now() + CAUGHT_MS + DARK_MS;
   setGenome(player, player.feed.length || player.feedStartedAt !== null ? genomeFromFeed(player.feed) : BLANK_GENOME);
   player.feedStats = feedStats(player.feed);
+  pickNeon(player);
   release(player);
   player.phase = session.stage === "open" ? "free" : "caged";
   scheduleBroadcast();
+}
+
+/** 0–1 from a string, the same everywhere. */
+function hash01(text: string) {
+  let h = 2166136261;
+  for (const ch of text) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  h = Math.imul(h ^ (h >>> 15), 2246822507);
+  return ((h ^ (h >>> 13)) >>> 0) / 4294967296;
+}
+
+/** Candidate neon hues, every 5°. */
+const NEON_STEPS = 72;
+
+/**
+ * A visitor's neon, once their betta's colour is known: the hue farthest from
+ * every neon already given out this round, where a neon counts for more the more
+ * alike that betta's body colour is to this one's (two white bettas are alike),
+ * so two bettas that look alike never also glow alike. It never changes after.
+ */
+function pickNeon(player: Player) {
+  if (player.neon !== null || !player.genome) return;
+  const me = player.genome;
+  const others = [...session.players.values()].filter((p) => p !== player && p.neon !== null && p.genome);
+  const around = (a: number, b: number) => { const d = Math.abs(a - b) % 1; return Math.min(d, 1 - d); };
+  /** 1 for bettas that look alike, down to 0 for ones half the wheel apart (or white and coloured). */
+  const alike = (g: Genome) => (!!g.blank !== !!me.blank ? 0 : g.blank ? 1 : Math.max(0, 1 - around(g.hue, me.hue) / 0.25));
+  let best = 0;
+  let bestScore = -1;
+  // Start where this round and visitor say, so the first one isn't always red.
+  const start = Math.floor(hash01(`${session.roundId}:${player.id}`) * NEON_STEPS);
+  for (let i = 0; i < NEON_STEPS; i++) {
+    const hue = ((start + i) % NEON_STEPS) / NEON_STEPS;
+    const score = Math.min(1, ...others.map((p) => around(hue, p.neon!) / (0.4 + 0.6 * alike(p.genome!))));
+    if (score > bestScore) { bestScore = score; best = hue; }
+  }
+  player.neon = best;
 }
 
 /**
@@ -394,6 +433,7 @@ function snapshot(): SessionState {
       helping: p.helping,
       stirred: p.stirred,
       revealAt: p.revealAt,
+      neon: p.neon,
       stats: p.feedStats && {
         ...p.feedStats,
         taps: p.taps,
