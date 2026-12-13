@@ -162,13 +162,12 @@ export function SurfaceIcons({ clock, floaters }: { clock: EntryClock; floaters:
   const liveSplashes = useRef(splashes);
   liveSplashes.current = splashes;
   const splashKey = useRef(0);
-  // Landings waiting for their bell, one at a time.
-  const joinQueue = useRef(0);
+  // Landings waiting for their bell (each visitor's own note), one at a time.
+  const joinQueue = useRef<string[]>([]);
   useEffect(() => {
     const timer = setInterval(() => {
-      if (joinQueue.current <= 0) return;
-      joinQueue.current--;
-      joined();
+      const id = joinQueue.current.shift();
+      if (id !== undefined) joined(id);
     }, JOIN_GAP_MS);
     return () => clearInterval(timer);
   }, []);
@@ -265,8 +264,8 @@ export function SurfaceIcons({ clock, floaters }: { clock: EntryClock; floaters:
           icon.lift = target;
           icon.liftV *= PLUNGE;
           splashed.push({ key: ++splashKey.current, at: now, material: splashMaterial(clock.waterTime, icon.x, icon.z, SPLASH_RADIUS) });
-          // "I'm in": one muffled bell, like a typed letter (one at a time when several land together).
-          joinQueue.current++;
+          // "I'm in": one bell on the visitor's own note, like a typed letter (one at a time when several land together).
+          joinQueue.current.push(icon.player ?? icon.key);
         }
       } else {
         icon.spin *= Math.exp(-dt * 2.2);

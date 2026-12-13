@@ -21,7 +21,7 @@
 //                 a grey fish that swims to the nearest visitor's glass. The
 //                 projection and the phones all draw that breakout.
 
-import { chime } from "@/app/_components/chimes";
+import { bellIndex, chime } from "@/app/_components/chimes";
 import { PaintedWater } from "@/app/_components/PaintedWater";
 import { Line } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
@@ -384,9 +384,7 @@ function VisitorCell({ player, x, y, side, reactions, inside, cracked, look, emp
     if (appearAt === undefined) return;
     const wait = appearAt - Date.now();
     if (wait < -300) return;
-    let index = 0;
-    for (const char of player.id) index = (index * 31 + char.charCodeAt(0)) % 997;
-    const timer = setTimeout(() => chime(index), Math.max(0, wait));
+    const timer = setTimeout(() => chime(bellIndex(player.id)), Math.max(0, wait));
     return () => clearTimeout(timer);
   }, [appearAt, player.id]);
   // Every edge of the cube, for the neon.

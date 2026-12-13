@@ -293,9 +293,18 @@ export function cardIn() {
   });
 }
 
-/** A new visitor's icon landing in the lobby pool: one muffled "dung", a typed letter's bell at the low end of its run. */
-export function joined() {
-  play(({ bell }, now) => {
-    bell.triggerAttackRelease("C4", 0.14, now, 0.62);
-  });
+/**
+ * A new visitor's icon landing in the lobby pool: the same letter bell its fry rings
+ * when its cell appears after the dive (GridTank), on a note picked from its id, so a
+ * room joining is a little run up and down rather than one note over and over.
+ */
+export function joined(id: string) {
+  chime(bellIndex(id));
+}
+
+/** A visitor's own note in the letter bell's run (joined, and their fry's cell appearing). */
+export function bellIndex(id: string) {
+  let index = 0;
+  for (const char of id) index = (index * 31 + char.charCodeAt(0)) % 997;
+  return index;
 }
