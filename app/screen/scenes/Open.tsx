@@ -56,7 +56,9 @@ const FISH_H = FISH * 0.7;
 const MODEL = FISH * 0.58;
 /** Without WebGL nothing reports ready; start the swimming anyway. */
 const READY_FALLBACK_MS = 2500;
-const MAX_SPEED = 280;
+/** How fast bettas swim (steered, wandering), against the first tuning. */
+const SWIM = 1.15;
+const MAX_SPEED = 280 * SWIM;
 /** How close (projected px) the fish's body comes to the frame's edge. */
 const MARGIN = 16;
 /** The soft wall's reach (projected px) inside that limit: wandering, and steered. */
@@ -276,8 +278,8 @@ export function Open({ players, gridSize, socket, handoff, onReady }: {
           ay += ((Math.sin(heading) * want * SPREAD_FLAT) / scale - f.vy) * 2.4;
         } else if (hold < 1) {
           f.wander += (Math.random() - 0.5) * dt * 3.0;
-          ax += Math.cos(f.wander) * 40 * (1 - hold);
-          ay += Math.sin(f.wander) * 18 * (1 - hold);
+          ax += Math.cos(f.wander) * 40 * SWIM * (1 - hold);
+          ay += Math.sin(f.wander) * 18 * SWIM * (1 - hold);
         }
         const steering = hold > 0.5;
 
