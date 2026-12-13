@@ -25,6 +25,7 @@ import {
   LOOK_MAX_MS,
   LOOK_MIN_MS,
   LOOK_PRESSURE,
+  GRID_GATHER_MS,
   OPEN_INTRO_MS,
   OPEN_MS,
   REVEAL_HOLD_MS,
@@ -116,6 +117,8 @@ const session = {
   wake: null as Omit<Wake, "pressure"> | null,
   /** Players gone longer than FADE_MS: off the projection, but their betta waits for them until the round resets. */
   departed: new Map<string, Player>(),
+  /** Grid stage, every glass broken: the tank opens at this time, once they have gathered at the last one (GRID_GATHER_MS). */
+  gatherUntil: null as number | null,
 };
 
 /** From `born` on, the room is past the feed: nobody scrolls one any more. */
@@ -180,8 +183,12 @@ function breakCell(owner: Player) {
   owner.effort = TAPS_PER_PLAYER;
   owner.breakRank = cells().filter((p) => p.broken).length;
   if (!closedCells().length) {
-    console.log("walls down: every cell broken");
-    setStage("open");
+    // The last one out: in the grid still, every freed betta swims to its glass;
+    // then the tank opens around them (the tick, at gatherUntil).
+    console.log("walls down: every cell broken, gathering");
+    for (const player of session.players.values()) if (isFree(player)) player.helping = owner.slot;
+    session.gatherUntil = Date.now() + GRID_GATHER_MS;
+    scheduleBroadcast();
     return;
   }
   for (const player of session.players.values()) {
@@ -292,6 +299,7 @@ function setStage(stage: Stage) {
   session.deadline = null;
   session.fillAt = null;
   session.wake = null;
+  session.gatherUntil = null;
   if (stage === "input") session.gridSize = Math.max(session.gridSize, session.players.size);
   for (const player of session.players.values()) settle(player);
   // Everyone is grown: placeholders fill every other cell while the camera pulls back, then the full grid holds.
@@ -637,6 +645,8 @@ io.on("connection", (socket) => {
 
 /** Push on a player's own glass, or, once they are out, the cell they are helping. */
 function pushGlass(player: Player, taps: number) {
+  // Every glass is broken and they are gathering: nothing left to push.
+  if (session.gatherUntil !== null) return;
   if (isFree(player) && cellAt(player.helping)?.broken !== false) player.helping = nearestClosed(player.slot);
   const cell = isFree(player) ? cellAt(player.helping) : player;
   if (!cell || cell.broken) return;
@@ -672,6 +682,11 @@ setInterval(() => {
     const timed = WAKE_BEAT_MS[wake.beat];
     if (timed !== undefined ? since >= timed
       : wake.beat === "look" && since >= LOOK_MIN_MS && (wakePressure() >= LOOK_PRESSURE || since >= LOOK_MAX_MS)) nextBeat();
+  }
+  // Gathered at the last one out: the tank opens.
+  if (session.gatherUntil !== null) {
+    if (now >= session.gatherUntil) setStage("open");
+    return;
   }
   // Visitors who finish late, or whose cell went from under them, find a closed cell to help.
   for (const player of session.players.values()) {

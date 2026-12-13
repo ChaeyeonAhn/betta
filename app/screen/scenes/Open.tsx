@@ -16,10 +16,11 @@
 // Two that collide are also knocked apart. Each meeting also sends up their
 // SNS icons in bubbles (meetBubbles.ts): one growing bubble shared by two alike
 // bettas swimming together, a small one each for two unlike ones.
-// The intro (OPEN_INTRO_MS, from this tank's first frame): before anyone
-// steers, every betta swims in to gather round the last one to break out (the
-// middle, if the walls came down on time), then they spread out from there;
-// steering and meetings count only after it.
+// The intro (OPEN_INTRO_MS, from this tank's first frame): the bettas come
+// from the grid gathered at the last glass to break (GRID_GATHER_MS, the
+// server), and as the grid fades they spread out from there, each at its own
+// speed and angle, curving a little, easing into their own swimming; steering
+// and meetings count only after it.
 // Once a visitor's phone turns into the betta card, their betta swims their
 // own steering again, easing in (steerReplay.ts), so the tank stays alive
 // while the room looks at its cards.
@@ -73,21 +74,19 @@ const MARK_MAX_SIZE = 2.3;
 /** The patch any meeting leaves, at once. */
 const MEET_SIZE = 1.45;
 const STEER_STALE_MS = 800;
-/** The intro: gathering for GATHER_S, then spreading out for the rest of OPEN_INTRO_MS. */
-const GATHER_S = 3;
 const INTRO_S = OPEN_INTRO_MS / 1000;
-/** Measured on the projection (px, px/s), so near and deep fish move alike: */
-/** they gather this far round the meeting point (personal space spacing them there), */
-const GATHER_RING = 90;
-/** swimming in no faster than this, */
-const GATHER_SPEED = 700;
-/** then leave it this fast at first, slowing to a drift by the intro's end. */
-const SPREAD_SPEED = 460;
-/** The meeting point stays this far inside the frame (share of its width and height), so a corner cell's cluster isn't squashed. */
-const GATHER_INSET_X = 0.28;
-const GATHER_INSET_Y = 0.32;
-/** Depth they gather at when no one is the centre (the walls came down on time). */
-const GATHER_DEPTH = 320;
+/** The spread, on the projection (px/s, so near and deep fish move alike): this fast at first, */
+const SPREAD_SPEED = 380;
+/** each fish this much faster or slower (a share, up or down), */
+const SPREAD_VARY = 0.4;
+/** off the straight line out by up to this (radians), */
+const SPREAD_JITTER = 0.5;
+/** turning by up to this as it goes (radians a second), */
+const SPREAD_CURL = 0.6;
+/** and a little less up and down than across, as the frame is wide. */
+const SPREAD_FLAT = 0.7;
+/** By the intro's end it swims at this share of that, handing over to its own swimming without a stop. */
+const SPREAD_END = 0.3;
 /** Speed limit (sim px/s) in the intro: a deep fish moves far in sim px to cross the screen. */
 const INTRO_MAX_SPEED = 2400;
 
@@ -101,6 +100,8 @@ type Fish = {
   marks: (BettaMark & { from: string })[];
   /** Seconds spent swimming with each other betta, by id. */
   bonds: Map<string, number>;
+  /** The intro: its own way out from the gathering (angle, speed share, turn). */
+  spread?: { angle: number; speed: number; curl: number };
 };
 
 /**
@@ -116,9 +117,6 @@ export function Open({ players, gridSize, socket, handoff, onReady }: {
   onReady?: () => void;
 }) {
   const bettas = players.filter((p) => p.genome);
-  // The intro's centre: the last cell broken, once every cell broke (else the middle of the tank).
-  const lastOut = useRef<string | null>(null);
-  lastOut.current = lastBroken(bettas);
   // Re-renders as each phone turns into its card (for the replay below). No hint icon in the open tank.
   useSteering(bettas);
   const [opening] = useState(() => createGridLayout(gridSize));
@@ -209,11 +207,8 @@ export function Open({ players, gridSize, socket, handoff, onReady }: {
     let last = performance.now();
     // Made on the tank's first frame: meetings count from the intro's end.
     let encounters: ReturnType<typeof createEncounters> | null = null;
-    // The intro: when it began (the first frame drawn), and on whom it gathers.
+    // The intro: when it began (the first frame drawn).
     let introFrom: number | null = null;
-    let centreId: string | null = null;
-    /** Where they meet, on the projection: the last one out, moved in from the frame's edges. */
-    let meetAt = { x: STAGE_W / 2, y: STAGE_H / 2 };
     const layer = bubbleLayer.current;
     const bubbles = layer ? createMeetBubbles(layer, (id) => icons.current.get(id) ?? growIcons(null)) : null;
     // Where each betta was drawn last frame (projected px), for the bubbles.
@@ -229,18 +224,25 @@ export function Open({ players, gridSize, socket, handoff, onReady }: {
       }
       if (introFrom === null || !encounters) {
         introFrom = now;
-        centreId = lastOut.current;
         encounters = createEncounters(now, OPEN_INTRO_MS);
-        const first = centreId ? fish.current.get(centreId) : undefined;
-        const p = first ? projectTankPoint(first.x, first.y, first.depth) : meetAt;
-        meetAt = {
-          x: MathUtils.clamp(p.x, STAGE_W * GATHER_INSET_X, STAGE_W * (1 - GATHER_INSET_X)),
-          y: MathUtils.clamp(p.y, STAGE_H * GATHER_INSET_Y, STAGE_H * (1 - GATHER_INSET_Y)),
-        };
+        // Each one's way out: away from the middle of where they are on the projection, give or take.
+        const at = [...fish.current.values()].map((f) => projectTankPoint(f.x, f.y, f.depth));
+        const mid = at.length
+          ? { x: at.reduce((sum, p) => sum + p.x, 0) / at.length, y: at.reduce((sum, p) => sum + p.y, 0) / at.length }
+          : { x: STAGE_W / 2, y: STAGE_H / 2 };
+        [...fish.current.values()].forEach((f, i) => {
+          const dx = at[i].x - mid.x;
+          const dy = at[i].y - mid.y;
+          const away = Math.hypot(dx, dy) > 6 ? Math.atan2(dy, dx) : Math.random() * Math.PI * 2;
+          f.spread = {
+            angle: away + (Math.random() * 2 - 1) * SPREAD_JITTER,
+            speed: 1 + (Math.random() * 2 - 1) * SPREAD_VARY,
+            curl: (Math.random() * 2 - 1) * SPREAD_CURL,
+          };
+        });
       }
       const introT = (now - introFrom) / 1000;
       const intro = introT < INTRO_S;
-      const centreFish = centreId ? fish.current.get(centreId) : undefined;
       const all = [...fish.current.entries()];
       if (all.length < fishCount) encounters.prune(fish.current);
       fishCount = all.length;
@@ -251,7 +253,7 @@ export function Open({ players, gridSize, socket, handoff, onReady }: {
         let ay = 0;
         const g = f.genome;
 
-        // No steering in the intro: the tank moves them (gather, then spread).
+        // No steering in the intro: the tank spreads them out.
         const s = intro ? undefined : steers.current.get(id);
         const live = !!s && now - s.at < STEER_STALE_MS && Math.hypot(s.x, s.y) > 0.08;
         // After the card: the visitor's own steering again, its hold easing in (k), wandering under it.
@@ -263,27 +265,15 @@ export function Open({ players, gridSize, socket, handoff, onReady }: {
           ax += (steer.x * MAX_SPEED - f.vx) * 3 * hold;
           ay += (steer.y * MAX_SPEED - f.vy) * 3 * hold;
         }
-        if (intro) {
-          // On the projection: where it is, and how sim px/s turn into screen px/s here.
-          const at = projectTankPoint(f.x, f.y, f.depth);
-          const dx = meetAt.x - at.x;
-          const dy = meetAt.y - at.y;
-          const dist = Math.hypot(dx, dy) || 1;
-          let want = 0;
-          let ux = dx / dist;
-          let uy = dy / dist;
-          if (introT < GATHER_S) {
-            // Swim in, slowing at the ring; the last one out leads them, to the point itself.
-            const ring = f === centreFish ? 0 : GATHER_RING;
-            want = Math.min(GATHER_SPEED, Math.max(0, dist - ring) * 1.5);
-          } else {
-            // Spread out from it, fast at first; the one in the middle goes its own way.
-            want = SPREAD_SPEED * (1 - (introT - GATHER_S) / (INTRO_S - GATHER_S));
-            if (dist < 8) { ux = Math.cos(f.wander); uy = Math.sin(f.wander); }
-            else { ux = -ux; uy = -uy; }
-          }
-          ax += ((ux * want) / at.scale - f.vx) * 3;
-          ay += ((uy * want) / at.scale - f.vy) * 3;
+        if (intro && f.spread) {
+          // Out along its own line, turning a little, slowing towards its own swimming speed.
+          const { angle, speed, curl } = f.spread;
+          const left = 1 - introT / INTRO_S;
+          const want = SPREAD_SPEED * speed * (SPREAD_END + (1 - SPREAD_END) * left * left);
+          const heading = angle + curl * introT;
+          const scale = projectTankPoint(f.x, f.y, f.depth).scale;
+          ax += ((Math.cos(heading) * want) / scale - f.vx) * 2.4;
+          ay += ((Math.sin(heading) * want * SPREAD_FLAT) / scale - f.vy) * 2.4;
         } else if (hold < 1) {
           f.wander += (Math.random() - 0.5) * dt * 3.0;
           ax += Math.cos(f.wander) * 40 * (1 - hold);
@@ -357,10 +347,7 @@ export function Open({ players, gridSize, socket, handoff, onReady }: {
         }
         const before = projectTankPoint(f.x, f.y, f.depth);
         const water = waterAt(current.current, f.x, f.y, f.depth, id);
-        // Gathering, they come to the centre's depth too, so the cluster reads as one.
-        const gathering = intro && introT < GATHER_S;
-        const toDepth = gathering ? (centreFish?.depth ?? GATHER_DEPTH) : f.preferredDepth;
-        f.depth = MathUtils.clamp(f.depth + ((toDepth - f.depth) * (gathering ? 1.2 : 0.28) + water.depth) * dt, 0, TANK_DEPTH - 60);
+        f.depth = MathUtils.clamp(f.depth + ((f.preferredDepth - f.depth) * 0.28 + water.depth) * dt, 0, TANK_DEPTH - 60);
         const limit = tankLimits(f.depth);
         f.x = MathUtils.clamp(f.x + (f.vx + water.x) * dt, limit.x0, limit.x1);
         f.y = MathUtils.clamp(f.y + (f.vy + water.y) * dt, limit.y0, limit.y1);
@@ -439,13 +426,6 @@ export function Open({ players, gridSize, socket, handoff, onReady }: {
  * projected) stays MARGIN px inside the frame: the deeper, the smaller it is
  * drawn and the further out in the tank that is.
  */
-/** The last visitor to break out, once every seated visitor has; null if the walls came down on time. */
-function lastBroken(bettas: PlayerView[]) {
-  const seated = bettas.filter((p) => p.slot !== null);
-  if (!seated.length || seated.some((p) => !p.broken || p.stats?.breakRank == null)) return null;
-  return seated.reduce((a, b) => ((b.stats!.breakRank ?? 0) > (a.stats!.breakRank ?? 0) ? b : a)).id;
-}
-
 function tankLimits(depth: number) {
   const { scale } = projectTankPoint(0, 0, depth);
   const halfW = STAGE_W / 2 - (MARGIN + MODEL * scale * 0.5);

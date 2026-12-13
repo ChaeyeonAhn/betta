@@ -291,9 +291,14 @@ export const RELEASE_TIMEOUT_MS = 30_000;
 /** Open stage: each visitor steers for this long, then gets their betta card. */
 export const OPEN_MS = 90_000;
 /**
- * The open tank's first moments, before anyone steers: every betta gathers on
- * the last to break out (the middle, if the walls came down on time), then
- * they spread out (Open.tsx). The phones' consoles wake at its end, and
- * OPEN_MS counts from there.
+ * The last glass breaks: the grid stays this long while every freed betta swims
+ * to the last one out and gathers at its glass (the server holds `open` back).
+ * Walls that come down on time skip it.
  */
-export const OPEN_INTRO_MS = 5_000;
+export const GRID_GATHER_MS = 3_000;
+/**
+ * The open tank's first moments, before anyone steers: as the grid fades, the
+ * bettas spread out from where they gathered (Open.tsx). The phones' consoles
+ * wake at its end, and OPEN_MS counts from there.
+ */
+export const OPEN_INTRO_MS = 2_500;
