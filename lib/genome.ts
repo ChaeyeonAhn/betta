@@ -3,7 +3,7 @@
 // so the fish and its card always say the same thing:
 //
 //   hue         warmth: cold blue → violet → warm red-orange
-//   saturation  how clearly warm or cold it is (lukewarm is pale)
+//   saturation  always full: every betta reads vivid, whatever it did
 //   finLength   flaring, as a betta does at a rival: comparing with others
 //               (comparison) and showing off (visibility)
 //
@@ -30,7 +30,8 @@ export function genomeFromFeed(events: FeedEvent[]): Genome {
   const { warmth, visibility, comparison } = feedAxes(feedStats(events));
 
   const hue = (COLD_HUE + warmth * HUE_SPAN) % 1;
-  const saturation = Math.abs(warmth - 0.5) * 2;
+  // Every betta vivid: colour says how warm it is, never how faint.
+  const saturation = 1;
   const finLength = FIN_COMPARISON * comparison + (1 - FIN_COMPARISON) * visibility;
 
   // boundary: keeping strangers out.

@@ -11,7 +11,7 @@ export type Phase = "waiting" | "input" | "caged" | "free" | "fading";
 
 export type Genome = {
   hue: number; // 0–1 body colour: warmth, cold blue → violet → warm red-orange
-  saturation: number; // 0–1 how clearly warm or cold (pale when lukewarm)
+  saturation: number; // 0–1 colour strength: always 1 (every betta vivid; the white placeholder 0)
   finLength: number; // 0–1 flaring: comparing with others and showing off
   boundary: number; // 0–1 personal space radius
   sociability: number; // 0–1 schooling tendency

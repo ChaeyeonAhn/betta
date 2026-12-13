@@ -104,7 +104,7 @@ Five axes, all from the feed (`genomeFromFeed`, server only).
 ```ts
 type Genome = {
   hue: number;          // 0–1 body colour = warmth: cold blue → violet → warm red-orange
-  saturation: number;   // 0–1 how clearly warm or cold (lukewarm is pale)
+  saturation: number;   // 0–1 colour strength: always 1, every betta vivid
   finLength: number;    // 0–1 fins flaring = comparing with others and showing off
   boundary: number;     // 0–1 personal space radius (partitioned tank)
   sociability: number;  // 0–1 pull toward similar bettas
@@ -122,7 +122,7 @@ The server keeps each visitor’s seat, start time and feed events for the round
 | Axis | Behaviour observed |
 | --- | --- |
 | `hue` | the card's **warmth** (`lib/stats.ts` `feedAxes`): friends answered vs let go, or joining in on a `hate` post (liked, shared, commented); 0 blue (0.62) → ½ violet → 1 red-orange (0.05) |
-| `saturation` | how far warmth is from ½, either way |
+| `saturation` | always 1: every betta vivid, whatever it did (white bettas stay white) |
 | `finLength` | the card's **comparison** (seconds on `brag` posts and on stories, likes and opens there) 60%, **visibility** (opening `self` notifications) 40% |
 | `boundary` | declining or ignoring `stranger` requests vs accepting |
 | `sociability` | answering `friend` notifications vs ignoring everything |
