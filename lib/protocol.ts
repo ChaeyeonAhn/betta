@@ -271,7 +271,11 @@ export type AdminCommand =
   /** Freeze (or resume) the whole work for filming: timers stop, every other input is ignored. */
   | { cmd: "pause"; on: boolean }
   /** Start one scene over, on the screen and every phone at once; while paused it waits on its first frame. */
-  | { cmd: "scene"; scene: Scene };
+  | { cmd: "scene"; scene: Scene }
+  /** Stand-in visitors (server/bots.ts), for filming and rehearsal: this many more come in, where the room is. */
+  | { cmd: "addBots"; count: number }
+  /** Every bot leaves. */
+  | { cmd: "dropBots" };
 
 export type Steer = { x: number; y: number };
 

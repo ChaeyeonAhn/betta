@@ -16,6 +16,7 @@ import { STAGE_H, STAGE_W, type GridHandoff } from "./scenes/gridLayout";
 import { useRoomPause } from "@/app/_components/pauseClock";
 import { useAmbience } from "./useAmbience";
 import { useWakeAudio } from "./useWakeAudio";
+import { startSessionRecording, stopSessionRecording } from "./sessionRecorder";
 import styles from "./screen.module.css";
 
 const GRID_FADE_MS = 2200;
@@ -47,6 +48,8 @@ const MAX_REACTIONS = 240;
 /** A phone turning this many degrees between two samples makes its cell creak; one creak at a time in the room. */
 const CREAK_DEG = 12;
 const CREAK_GAP_MS = 320;
+/** Bots that come in per B (server/bots.ts). */
+const BOTS_PER_KEY = 8;
 
 type Props = {
   room: string;
@@ -59,6 +62,10 @@ type Props = {
 // F = pause or resume the whole work for filming (every other key and every phone ignored meanwhile),
 // 1–5 = start a scene over, here and on every phone (SCENES: the feed, growing up, the pull back,
 // breaking out, the open tank); while paused it waits on its first frame.
+// B = 8 bots come in (stand-in visitors that feed, look around and tap like phones, so one Space
+// from the lobby runs the whole work through), Shift+B = every bot leaves.
+// From Space out of the lobby until R brings it back, the room's sound is recorded and then
+// downloaded as betta-session-<start>.mp3 (sessionRecorder.ts).
 export function Screen({ room, adminKey, socketUrl }: Props) {
   const hello = useMemo<Hello>(() => ({ role: "screen", room, adminKey }), [room, adminKey]);
   const { state, clockOffset, connected, socket } = useBetta(hello, socketUrl);
@@ -166,6 +173,19 @@ export function Screen({ room, adminKey, socketUrl }: Props) {
   }, [connected]);
 
   // The feed started over (admin `scene`, key 1): the projection dives in again, as from the lobby.
+  // The session's sound, recorded from the moment the room leaves the lobby (Space) until it is
+  // back there (R), then downloaded as an MP3 named after its start (sessionRecorder.ts).
+  // A page opened mid-session records nothing until the next one.
+  const roomStage = state?.stage;
+  const lastStage = useRef(roomStage);
+  useEffect(() => {
+    const was = lastStage.current;
+    lastStage.current = roomStage;
+    if (!was || !roomStage || was === roomStage) return;
+    if (was === "lobby") startSessionRecording();
+    else if (roomStage === "lobby") void stopSessionRecording();
+  }, [roomStage]);
+
   const take = state?.take;
   const lastTake = useRef(take);
   useEffect(() => {
@@ -198,6 +218,7 @@ export function Screen({ room, adminKey, socketUrl }: Props) {
       else if (advance) send({ cmd: "next" });
       else if (event.code === "KeyR") send({ cmd: "reset" });
       else if (event.code === "KeyX") send({ cmd: "prune" });
+      else if (event.code === "KeyB" && plain) send(event.shiftKey ? { cmd: "dropBots" } : { cmd: "addBots", count: BOTS_PER_KEY });
       else return;
       event.preventDefault();
     };

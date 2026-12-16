@@ -25,7 +25,7 @@ pnpm dev
 
 ## Routes
 
-- `/screen?room=betta` — projection. Keys: `Space`/`→` next stage, `R` reset, `X` drop disconnected phones, `P` setup panel, `F` pause for filming (phones too), `1`–`5` start a scene over on the screen and every phone (feed, growing up, pull back, breaking out, open tank; while paused it waits on its first frame).
+- `/screen?room=betta` — projection. Keys: `Space`/`→` next stage, `R` reset, `X` drop disconnected phones, `P` setup panel, `F` pause for filming (phones too), `1`–`5` start a scene over on the screen and every phone (feed, growing up, pull back, breaking out, open tank; while paused it waits on its first frame), `B` 8 bots come in (they feed, look around and tap like phones, so one `Space` from the lobby runs the whole work), `Shift+B` bots leave. From `Space` out of the lobby until `R`, the screen records the room's sound and downloads it as `betta-session-<start time>.mp3` (a pause leaves no gap).
 - `/phone?room=betta` — what visitors open on their phones.
 
 Phones can't reach the laptop on school Wi‑Fi or an iPhone hotspot. Use `pnpm dev:tunnel` (needs `cloudflared`) and open the `phone` URL it prints. Env read at request time: `SOCKET_URL` (betta server). The join QR on the screen is the static `public/qr-code.svg`; regenerate it if the phone URL changes.

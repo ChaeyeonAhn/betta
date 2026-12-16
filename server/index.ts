@@ -52,6 +52,7 @@ import {
 import { genomeFromFeed } from "../lib/genome.ts";
 import { feedStats, type FeedStats } from "../lib/stats.ts";
 import { createGridLayout } from "../lib/gridLayout.ts";
+import { feedGap, feedStep, lookAt, newBrain, startDelay, wholeFeed, type Brain } from "./bots.ts";
 
 const PORT = Number(process.env.PORT) || 4000;
 const ROOM = process.env.ROOM || DEFAULT_ROOM;
@@ -105,6 +106,8 @@ type Player = {
   taps: number;
   met: number;
   breakRank: number | null;
+  /** A bot (server/bots.ts, the screen's B key): no phone, always here, driven by the bot tick. */
+  bot: Brain | null;
 };
 
 const session = {
@@ -169,6 +172,10 @@ function shiftTimes(by: number) {
     player.openUntil = later(player.openUntil);
     player.revealAt = later(player.revealAt);
     if (player.idleAt) player.idleAt += by;
+    if (player.bot) {
+      player.bot.startAt = later(player.bot.startAt);
+      player.bot.nextAt += by;
+    }
   }
 }
 
@@ -213,8 +220,12 @@ function newPlayer(id: string): Player {
     taps: 0,
     met: 0,
     breakRank: null,
+    bot: null,
   };
 }
+
+/** In the room: a phone connected, or a bot. */
+const here = (p: Player) => p.socketId !== null || p.bot !== null;
 
 // ---------------------------------------------------------------- grid cells
 
@@ -256,7 +267,7 @@ function breakCell(owner: Player) {
 // ---------------------------------------------------------------- wake
 
 /** Seated visitors whose phones are here: the ones the room waits for while they look around. */
-const watching = () => closedCells().filter((p) => p.socketId);
+const watching = () => closedCells().filter(here);
 
 /** Share of them whose glass has cracked from looking around. */
 function wakePressure() {
@@ -404,6 +415,8 @@ function setStage(stage: Stage) {
     if (stage === "input") {
       reserveSeat(player);
       player.openUntil = null;
+      // A bot starts its feed a few seconds after the phones ring.
+      if (player.bot) player.bot.startAt = session.stageAt + CALL_MS + startDelay();
     }
     // Late arrivals keep scrolling their own feed as the room advances.
     if (stage !== "lobby" && player.phase === "input" && !player.genome) continue;
@@ -441,8 +454,8 @@ function reset() {
   session.roundId = randomUUID();
   // Keep who is connected, clear everything they did.
   for (const [id, player] of session.players) {
-    if (!player.socketId) session.players.delete(id);
-    else session.players.set(id, { ...newPlayer(id), socketId: player.socketId });
+    if (!here(player)) session.players.delete(id);
+    else session.players.set(id, { ...newPlayer(id), socketId: player.socketId, bot: player.bot });
   }
   session.gridSize = 0;
   session.departed.clear();
@@ -470,7 +483,7 @@ function restartScene(scene: Scene) {
   if (scene === "input") {
     session.roundId = randomUUID();
     for (const [id, player] of session.players) {
-      session.players.set(id, { ...newPlayer(id), socketId: player.socketId, lastSeen: player.lastSeen, slot: player.slot });
+      session.players.set(id, { ...newPlayer(id), socketId: player.socketId, lastSeen: player.lastSeen, slot: player.slot, bot: player.bot });
     }
     session.departed.clear();
     setStage("input");
@@ -532,7 +545,15 @@ function runAdmin(command: AdminCommand) {
       reset();
       break;
     case "prune":
-      for (const [id, player] of session.players) if (!player.socketId) session.players.delete(id);
+      for (const [id, player] of session.players) if (!here(player)) session.players.delete(id);
+      scheduleBroadcast();
+      break;
+    case "addBots":
+      addBots(Math.min(Math.max(0, Math.floor(Number(command.count) || 0)), MAX_BOTS - botCount()));
+      break;
+    case "dropBots":
+      for (const [id, player] of session.players) if (player.bot) session.players.delete(id);
+      console.log("bots gone");
       scheduleBroadcast();
       break;
   }
@@ -546,7 +567,7 @@ function snapshot(): SessionState {
     stage: session.stage,
     players: [...session.players.values()].map((p) => ({
       id: p.id,
-      connected: p.socketId !== null,
+      connected: here(p),
       phase: p.phase,
       done: isDone(p),
       feedStartedAt: p.feedStartedAt,
@@ -681,44 +702,15 @@ io.on("connection", (socket) => {
   socket.on("feed", ({ roundId, events, start, done }) => {
     if (session.pausedAt !== null) return;
     const player = playerOf(socket);
-    if (roundId !== session.roundId || !player || player.feedDone || player.phase !== "input") return;
-    const now = sessionNow();
-    if (start && player.feedStartedAt === null) player.feedStartedAt = now;
-    if (player.feedStartedAt === null) return;
-    const elapsed = now - player.feedStartedAt;
-    if (elapsed > FEED_MS + FEED_GRACE_MS) {
-      finishFeed(player);
-      return;
-    }
-    for (const event of (Array.isArray(events) ? events : []).slice(0, 500)) {
-      if (!event || !Number.isFinite(event.t) || event.t < 0 || event.t > FEED_MS
-        || event.t > elapsed + 1000 || !["dwell", "tap", "ignore", "like", "accept", "decline", "reply", "close", "post", "share", "scroll", "story"].includes(event.kind)
-        || !["brag", "mood", "friend", "stranger", "self", "hate"].includes(event.tag)
-        || (event.ms !== undefined && (!Number.isFinite(event.ms) || event.ms < 0 || event.ms > FEED_MS))
-        || (event.hue !== undefined && (!Number.isFinite(event.hue) || event.hue < 0 || event.hue > 1))) continue;
-      const id = event.id ?? JSON.stringify([event.kind, event.tag, event.t, event.ms, event.hue]);
-      if (player.feedIds.has(id) || player.feed.length >= MAX_FEED_EVENTS) continue;
-      player.feedIds.add(id);
-      player.feed.push(event);
-      if (elapsed - event.t > REACTION_FRESH_MS) continue;
-      // Just scrolling is a reaction too: a blank face, at most one per IDLE_REACTION_MS.
-      const idle = event.kind === "dwell";
-      const kind = idle ? "serious" : event.intent === true ? reactionFor[event.kind] : undefined;
-      if (!kind || (idle && now - player.idleAt < IDLE_REACTION_MS)) continue;
-      if (idle) player.idleAt = now;
-      io.to("screens").emit("reaction", { roundId: session.roundId, playerId: player.id, kind });
-    }
-    if (done && elapsed >= FEED_MS) finishFeed(player);
-    scheduleBroadcast();
+    if (roundId !== session.roundId || !player) return;
+    takeFeed(player, events, start, done);
   });
 
   // A tap (or a shake) goes to the player's own glass, or, once they are out, to the cell they are helping.
   socket.on("effort", ({ amount }) => {
     if (session.pausedAt !== null) return;
     const player = playerOf(socket);
-    if (!player || session.stage !== "grid" || !player.genome || session.wake?.beat !== "go") return;
-    const taps = Math.min(3, Math.max(0, Math.round(Number(amount) || 0)));
-    if (taps) pushGlass(player, taps);
+    if (player) takeEffort(player, amount);
   });
 
   socket.on("help", ({ slot }) => {
@@ -736,33 +728,7 @@ io.on("connection", (socket) => {
   socket.on("look", (look) => {
     if (session.pausedAt !== null) return;
     const player = playerOf(socket);
-    if (!player || session.stage !== "grid" || !player.genome || player.slot === null || player.broken) return;
-    const yaw = Number(look?.yaw), pitch = Number(look?.pitch);
-    if (!Number.isFinite(yaw) || !Number.isFinite(pitch) || Math.abs(yaw) > 1e5 || Math.abs(pitch) > 90) return;
-    const beat = session.wake?.beat;
-    // From `go`, looking around pushes the glass too: every LOOK_PUSH_DEG, one tap.
-    if (beat === "go" && player.look) {
-      const step = Math.abs(yaw - player.look.yaw) + Math.abs(pitch - player.look.pitch);
-      player.lookPush += Math.min(MAX_LOOK_STEP, step);
-      const taps = Math.floor(player.lookPush / LOOK_PUSH_DEG);
-      if (taps > 0) {
-        player.lookPush -= taps * LOOK_PUSH_DEG;
-        pushGlass(player, taps);
-      }
-    }
-    if ((beat === "look" || beat === "escape") && !player.stirred) {
-      if (player.look) {
-        const step = Math.abs(yaw - player.look.yaw) + Math.abs(pitch - player.look.pitch);
-        player.restless += Math.min(MAX_LOOK_STEP, step);
-      }
-      if (player.restless >= LOOK_CRACK_DEG && Math.abs(wrapDeg(yaw)) < FRONT_YAW && Math.abs(pitch) < FRONT_PITCH) {
-        player.stirred = true;
-        player.effort = Math.max(player.effort, STIR_TAPS);
-        scheduleBroadcast();
-      }
-    }
-    player.look = { yaw, pitch };
-    io.to("screens").emit("look", { yaw, pitch, playerId: player.id });
+    if (player) takeLook(player, Number(look?.yaw), Number(look?.pitch));
   });
 
   socket.on("release", () => {
@@ -822,6 +788,147 @@ function pushGlass(player: Player, taps: number) {
   scheduleBroadcast();
 }
 
+/** A feed batch, from a phone or a bot: the events count toward the betta, current gestures show on the projection. */
+function takeFeed(player: Player, events: FeedEvent[], start?: boolean, done?: boolean) {
+  if (player.feedDone || player.phase !== "input") return;
+  const now = sessionNow();
+  if (start && player.feedStartedAt === null) player.feedStartedAt = now;
+  if (player.feedStartedAt === null) return;
+  const elapsed = now - player.feedStartedAt;
+  if (elapsed > FEED_MS + FEED_GRACE_MS) {
+    finishFeed(player);
+    return;
+  }
+  for (const event of (Array.isArray(events) ? events : []).slice(0, 500)) {
+    if (!event || !Number.isFinite(event.t) || event.t < 0 || event.t > FEED_MS
+      || event.t > elapsed + 1000 || !["dwell", "tap", "ignore", "like", "accept", "decline", "reply", "close", "post", "share", "scroll", "story"].includes(event.kind)
+      || !["brag", "mood", "friend", "stranger", "self", "hate"].includes(event.tag)
+      || (event.ms !== undefined && (!Number.isFinite(event.ms) || event.ms < 0 || event.ms > FEED_MS))
+      || (event.hue !== undefined && (!Number.isFinite(event.hue) || event.hue < 0 || event.hue > 1))) continue;
+    const id = event.id ?? JSON.stringify([event.kind, event.tag, event.t, event.ms, event.hue]);
+    if (player.feedIds.has(id) || player.feed.length >= MAX_FEED_EVENTS) continue;
+    player.feedIds.add(id);
+    player.feed.push(event);
+    if (elapsed - event.t > REACTION_FRESH_MS) continue;
+    // Just scrolling is a reaction too: a blank face, at most one per IDLE_REACTION_MS.
+    const idle = event.kind === "dwell";
+    const kind = idle ? "serious" : event.intent === true ? reactionFor[event.kind] : undefined;
+    if (!kind || (idle && now - player.idleAt < IDLE_REACTION_MS)) continue;
+    if (idle) player.idleAt = now;
+    io.to("screens").emit("reaction", { roundId: session.roundId, playerId: player.id, kind });
+  }
+  if (done && elapsed >= FEED_MS) finishFeed(player);
+  scheduleBroadcast();
+}
+
+/** Taps on the glass (or a shake), from a phone or a bot. */
+function takeEffort(player: Player, amount: unknown) {
+  if (session.stage !== "grid" || !player.genome || session.wake?.beat !== "go") return;
+  const taps = Math.min(3, Math.max(0, Math.round(Number(amount) || 0)));
+  if (taps) pushGlass(player, taps);
+}
+
+/**
+ * Where a visitor in their cell looks, from a phone or a bot: relayed to the projection
+ * (the cell shakes as they look around); during the wake it also adds up, and cracks the glass.
+ */
+function takeLook(player: Player, yaw: number, pitch: number) {
+  if (session.stage !== "grid" || !player.genome || player.slot === null || player.broken) return;
+  if (!Number.isFinite(yaw) || !Number.isFinite(pitch) || Math.abs(yaw) > 1e5 || Math.abs(pitch) > 90) return;
+  const beat = session.wake?.beat;
+  // From `go`, looking around pushes the glass too: every LOOK_PUSH_DEG, one tap.
+  if (beat === "go" && player.look) {
+    const step = Math.abs(yaw - player.look.yaw) + Math.abs(pitch - player.look.pitch);
+    player.lookPush += Math.min(MAX_LOOK_STEP, step);
+    const taps = Math.floor(player.lookPush / LOOK_PUSH_DEG);
+    if (taps > 0) {
+      player.lookPush -= taps * LOOK_PUSH_DEG;
+      pushGlass(player, taps);
+    }
+  }
+  if ((beat === "look" || beat === "escape") && !player.stirred) {
+    if (player.look) {
+      const step = Math.abs(yaw - player.look.yaw) + Math.abs(pitch - player.look.pitch);
+      player.restless += Math.min(MAX_LOOK_STEP, step);
+    }
+    if (player.restless >= LOOK_CRACK_DEG && Math.abs(wrapDeg(yaw)) < FRONT_YAW && Math.abs(pitch) < FRONT_PITCH) {
+      player.stirred = true;
+      player.effort = Math.max(player.effort, STIR_TAPS);
+      scheduleBroadcast();
+    }
+  }
+  player.look = { yaw, pitch };
+  io.to("screens").emit("look", { yaw, pitch, playerId: player.id });
+}
+
+// ---------------------------------------------------------------- bots
+
+/** At most this many bots in the room. */
+const MAX_BOTS = 48;
+const BOT_TICK_MS = 100;
+const botCount = () => [...session.players.values()].filter((p) => p.bot).length;
+
+/**
+ * Bots come in (the screen's B): where the room is, like a phone opening the page now.
+ * In the lobby they wait; in the feed they start theirs a few seconds on; after the
+ * feed they grow up at once from a whole feed done in one go.
+ */
+function addBots(count: number) {
+  const now = sessionNow();
+  // Each takes its own share of cold to warm, in no order, so the colours spread.
+  const warmth = Array.from({ length: count }, (_, i) => (i + Math.random()) / count).sort(() => Math.random() - 0.5);
+  for (let i = 0; i < count; i++) {
+    const player = newPlayer(randomUUID());
+    const brain = newBrain(warmth[i]);
+    player.bot = brain;
+    player.phase = session.stage === "lobby" ? "waiting" : "input";
+    if (session.stage === "input") brain.startAt = Math.max(now, session.stageAt + CALL_MS) + startDelay();
+    if (pastFeed(session.stage)) {
+      player.feed = wholeFeed(brain);
+      player.feedStartedAt = now - FEED_MS;
+    }
+    session.players.set(player.id, player);
+    reserveSeat(player);
+    settle(player);
+  }
+  console.log(`+ ${count} bots (${botCount()})`);
+  scheduleBroadcast();
+}
+
+/** The bots' own clock (s): runs only while the work does, so their looking carries on smoothly after a pause. */
+let botClock = 0;
+
+// Bots do what a visitor would, where the room is: scroll their feed, then look around their
+// cell until the glass cracks, and tap it (and others') once the question is asked.
+setInterval(() => {
+  if (session.pausedAt !== null) return;
+  botClock += BOT_TICK_MS / 1000;
+  const now = sessionNow();
+  const beat = session.wake?.beat;
+  for (const player of session.players.values()) {
+    const brain = player.bot;
+    if (!brain) continue;
+    if (session.stage === "input" && player.phase === "input" && !player.feedDone) {
+      if (player.feedStartedAt === null) {
+        if (brain.startAt !== null && now >= brain.startAt) {
+          takeFeed(player, [], true);
+          brain.nextAt = now + feedGap(brain);
+        }
+      } else if (now >= brain.nextAt) {
+        takeFeed(player, feedStep(brain, now - player.feedStartedAt));
+        brain.nextAt = now + feedGap(brain);
+      }
+    }
+    if (session.stage !== "grid" || !session.wake || !player.genome) continue;
+    const since = now - session.wake.at;
+    if ((beat === "look" && since >= brain.lookAfter) || beat === "escape" || beat === "go") {
+      const { yaw, pitch } = lookAt(brain, botClock);
+      takeLook(player, yaw, pitch);
+    }
+    if (beat === "go" && since >= brain.tapAfter && Math.random() < brain.tapRate * BOT_TICK_MS / 1000) takeEffort(player, 1);
+  }
+}, BOT_TICK_MS);
+
 // Grid stage: the shared push leaks away, and the walls come down on their own at the deadline.
 const TICK_MS = 250;
 setInterval(() => {
@@ -834,7 +941,7 @@ setInterval(() => {
   }
   if (session.stage === "input") {
     const everyone = [...session.players.values()];
-    const active = everyone.filter((player) => player.socketId);
+    const active = everyone.filter(here);
     // The room waits only for those here who started their feed within START_WINDOW_MS of the call
     // (or for everyone here, if they all have started).
     const startBy = session.stageAt + CALL_MS + START_WINDOW_MS;
@@ -882,7 +989,7 @@ setInterval(() => {
   if (session.pausedAt !== null) return;
   const now = sessionNow();
   for (const [id, player] of session.players) {
-    if (!player.socketId && now - player.lastSeen > FADE_MS) {
+    if (!here(player) && now - player.lastSeen > FADE_MS) {
       session.players.delete(id);
       session.departed.set(id, player);
       scheduleBroadcast();
