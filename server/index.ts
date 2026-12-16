@@ -52,7 +52,7 @@ import {
 import { genomeFromFeed } from "../lib/genome.ts";
 import { feedStats, type FeedStats } from "../lib/stats.ts";
 import { createGridLayout } from "../lib/gridLayout.ts";
-import { feedGap, feedStep, lookAt, newBrain, startDelay, wholeFeed, type Brain } from "./bots.ts";
+import { feedGap, feedStep, lookAt, newBrain, startDelay, steerAt, wholeFeed, type Brain } from "./bots.ts";
 
 const PORT = Number(process.env.PORT) || 4000;
 const ROOM = process.env.ROOM || DEFAULT_ROOM;
@@ -899,7 +899,9 @@ function addBots(count: number) {
 let botClock = 0;
 
 // Bots do what a visitor would, where the room is: scroll their feed, then look around their
-// cell until the glass cracks, and tap it (and others') once the question is asked.
+// cell until the glass cracks, and tap it (and others') once the question is asked; in the open
+// tank they steer from the intro's end on, and keep on through the cards (a visitor's betta
+// replays their steering then), so they swim the whole time.
 setInterval(() => {
   if (session.pausedAt !== null) return;
   botClock += BOT_TICK_MS / 1000;
@@ -918,6 +920,9 @@ setInterval(() => {
         takeFeed(player, feedStep(brain, now - player.feedStartedAt));
         brain.nextAt = now + feedGap(brain);
       }
+    }
+    if (session.stage === "open" && player.genome && now >= session.stageAt + OPEN_INTRO_MS) {
+      io.to("screens").emit("steer", { ...steerAt(brain, botClock), playerId: player.id });
     }
     if (session.stage !== "grid" || !session.wake || !player.genome) continue;
     const since = now - session.wake.at;
