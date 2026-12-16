@@ -125,7 +125,7 @@ export function ProjectionControls({ frame, online, total, soundTest, onSoundTes
       <div className={styles.panelActions}>
         <button type="button" aria-pressed={soundTest} onClick={() => onSoundTest(!soundTest)}>{soundTest ? "Stop sound test" : "Sound test"}</button>
       </div>
-      <p className={styles.panelNote}>P closes · X drops disconnected phones</p>
+      <p className={styles.panelNote}>P closes · X drops disconnected phones · F pauses for filming</p>
     </div>
   );
 }

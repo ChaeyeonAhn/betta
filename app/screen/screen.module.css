@@ -6,6 +6,13 @@
   overflow: hidden;
 }
 
+/* Paused for filming (pauseClock.ts pauses what was running; this, anything that starts meanwhile). */
+.root[data-frozen="true"] *,
+.root[data-frozen="true"] *::before,
+.root[data-frozen="true"] *::after {
+  animation-play-state: paused !important;
+}
+
 /* Fixed source pixels; only ProjectionControls changes the output scale, position and brightness (these variables). */
 .frame {
   --scale-x: 1;

@@ -13,6 +13,8 @@ import { Grid } from "./scenes/Grid";
 import { preloadGridReactions, REACTION_MS, type GridReactionEvent } from "./scenes/GridReaction";
 import { Open } from "./scenes/Open";
 import { STAGE_H, STAGE_W, type GridHandoff } from "./scenes/gridLayout";
+import { installPauseClock, setPageFrozen } from "./pauseClock";
+import { holdAudio } from "@/app/_components/sound";
 import { useAmbience } from "./useAmbience";
 import { useWakeAudio } from "./useWakeAudio";
 import styles from "./screen.module.css";
@@ -54,10 +56,19 @@ type Props = {
 };
 
 // Admin keys (not shown anywhere): Space or → = next stage, Shift+Space = skip to born,
-// R = reset, X = drop disconnected phones, P = open or close the setup panel (ProjectionControls).
+// R = reset, X = drop disconnected phones, P = open or close the setup panel (ProjectionControls),
+// F = pause or resume the whole work for filming (every other key and every phone ignored meanwhile).
 export function Screen({ room, adminKey, socketUrl }: Props) {
   const hello = useMemo<Hello>(() => ({ role: "screen", room, adminKey }), [room, adminKey]);
   const { state, clockOffset, connected, socket } = useBetta(hello, socketUrl);
+  // Paused for filming: the server stops the room's clock, this page its own (pauseClock.ts)
+  // and its sound, and both go on from the same frame.
+  const paused = state?.pausedAt != null;
+  useEffect(installPauseClock, []);
+  useEffect(() => {
+    setPageFrozen(paused);
+    holdAudio(paused);
+  }, [paused]);
   const [diveArmed, setDiveArmed] = useState(false);
   const onDiveEnd = useCallback(() => setDiveArmed(false), []);
   const frame = useRef<HTMLDivElement>(null);
@@ -171,7 +182,9 @@ export function Screen({ room, adminKey, socketUrl }: Props) {
         if (event.code !== "Space") return;
         (control as HTMLElement).blur();
       }
-      if (event.code === "Space" && event.shiftKey && state?.stage === "input") send({ cmd: "goto", stage: "born" });
+      if (event.code === "KeyF" && !event.metaKey && !event.ctrlKey && !event.altKey) send({ cmd: "pause", on: !paused });
+      else if (paused) return;
+      else if (event.code === "Space" && event.shiftKey && state?.stage === "input") send({ cmd: "goto", stage: "born" });
       else if (advance) send({ cmd: "next" });
       else if (event.code === "KeyR") send({ cmd: "reset" });
       else if (event.code === "KeyX") send({ cmd: "prune" });
@@ -180,7 +193,7 @@ export function Screen({ room, adminKey, socketUrl }: Props) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [socket, state?.stage]);
+  }, [socket, state?.stage, paused]);
 
   const players = state?.players ?? [];
   const online = players.filter((p) => p.connected).length;
@@ -245,7 +258,7 @@ export function Screen({ room, adminKey, socketUrl }: Props) {
   const gridState = caged ? state : leaving;
 
   return (
-    <main className={styles.root} data-stage={stage} data-connected={connected}>
+    <main className={styles.root} data-stage={stage} data-connected={connected} data-frozen={paused}>
       <div ref={frame} className={styles.frame} style={{ width: STAGE_W, height: STAGE_H }}>
         {stage === "open" && state && (
           <Open players={players} gridSize={state.gridSize} socket={socket} handoff={handoff.current} onReady={onOpenReady} />

@@ -5,6 +5,8 @@
 // and any later tap, click or key press starts it.
 
 let ctx: AudioContext | null = null;
+/** Held silent for filming (holdAudio): nothing wakes the context or plays until let go. */
+let held = false;
 const loading = new Map<string, Promise<AudioBuffer>>();
 /** One-shots past this many at once are dropped, so a burst of collisions stays legible. */
 const MAX_VOICES = 6;
@@ -27,6 +29,26 @@ export function audioContext(): AudioContext {
   }
   return ctx;
 }
+
+/**
+ * The screen's pause for filming: the whole sound stops where it is (Tone's
+ * notes and the loops included, on the same clock) and goes on from there.
+ */
+export function holdAudio(on: boolean) {
+  if (on === held) return;
+  held = on;
+  if (!ctx || ctx.state === "closed") return;
+  if (on) {
+    void ctx.suspend().catch(() => {});
+    return;
+  }
+  const wake: Promise<void> = ctx.resume().catch(() => {}).finally(() => { if (waking === wake) waking = null; });
+  waking = wake;
+}
+let waking: Promise<void> | null = null;
+
+/** Held, or not yet running again after it: the music waits rather than starting its bars over. */
+export const audioHeld = () => held || waking !== null;
 
 /** How often the sound stopped after playing, and the state it stopped in. */
 export const audioDrops = { count: 0, last: "" };
@@ -93,7 +115,7 @@ export function unlockAudio() {
   // something actually plays in a gesture.
   const resume = (event: Event) => {
     const c = audioContext();
-    if (c.state === "running" || c.state === "closed") return;
+    if (held || c.state === "running" || c.state === "closed") return;
     void c.resume().catch(() => {});
     if (event.type === "visibilitychange" || event.type === "pageshow") return;
     const silent = c.createBufferSource();
@@ -165,6 +187,7 @@ const RESUME_GRACE_MS = 200;
  * tap (so the first button press is heard too).
  */
 export function playSound(buffer: AudioBuffer, options: { rate?: number; gain?: number; pan?: number } = {}) {
+  if (held) return;
   const c = audioContext();
   if (c.state === "running") start(c, buffer, options);
   // "suspended", or iOS's "interrupted": wake it, and play if it comes back at once.

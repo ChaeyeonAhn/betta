@@ -183,6 +183,8 @@ export type SessionState = {
   gridSize: number;
   /** Grid stage: the wake-up before the glass can be tapped (WAKE_BEATS), null in every other stage. */
   wake: Wake | null;
+  /** Epoch ms the work was paused for filming (admin `pause`), or null while it runs. Resuming moves every time above on by the pause. */
+  pausedAt: number | null;
 };
 
 /**
@@ -251,7 +253,9 @@ export type AdminCommand =
   | { cmd: "goto"; stage: Stage }
   | { cmd: "reset" }
   /** Drop every player whose phone is disconnected, right now. */
-  | { cmd: "prune" };
+  | { cmd: "prune" }
+  /** Freeze (or resume) the whole work for filming: timers stop, every other input is ignored. */
+  | { cmd: "pause"; on: boolean };
 
 export type Steer = { x: number; y: number };
 

@@ -118,7 +118,52 @@ const session = {
   wake: null as Omit<Wake, "pressure"> | null,
   /** Players gone longer than FADE_MS: off the projection, but their betta waits for them until the round resets. */
   departed: new Map<string, Player>(),
+  /** Paused for filming (admin `pause`): epoch ms it paused at, or null while the work runs. */
+  pausedAt: null as number | null,
 };
+
+/**
+ * The session's clock: stands still while paused, so whatever happens then (a
+ * phone reconnecting) is stamped at the pause. Every stored time is session time;
+ * only `serverNow` is the wall clock, for the clients' clock offset.
+ */
+function sessionNow() {
+  return session.pausedAt ?? Date.now();
+}
+
+/**
+ * Pause or resume the whole work, for filming. While paused the room's timers
+ * stand still and every input is ignored (phones' and admin's, but this). On
+ * resume every stored time moves on by the pause, so the work goes on from the
+ * very moment it stopped; the clients' wall clocks need no change.
+ */
+function setPaused(on: boolean) {
+  if (on === (session.pausedAt !== null)) return;
+  if (on) {
+    session.pausedAt = Date.now();
+    console.log("paused");
+  } else {
+    const by = Date.now() - session.pausedAt!;
+    session.pausedAt = null;
+    const later = (at: number | null) => (at === null ? null : at + by);
+    session.stageAt += by;
+    session.fillAt = later(session.fillAt);
+    session.deadline = later(session.deadline);
+    if (session.wake) session.wake = { ...session.wake, at: session.wake.at + by };
+    for (const player of [...session.players.values(), ...session.departed.values()]) {
+      player.lastSeen += by;
+      player.feedStartedAt = later(player.feedStartedAt);
+      player.openUntil = later(player.openUntil);
+      player.revealAt = later(player.revealAt);
+      if (player.idleAt) player.idleAt += by;
+    }
+    console.log(`resumed after ${(by / 1000).toFixed(1)} s`);
+  }
+  // At once, not batched: the screen freezes (and picks up) the moment this lands.
+  if (broadcastTimer) clearTimeout(broadcastTimer);
+  broadcastTimer = null;
+  io.emit("state", snapshot());
+}
 
 /** From `born` on, the room is past the feed: nobody scrolls one any more. */
 const pastFeed = (stage: Stage) => stage === "born" || stage === "grid" || stage === "open";
@@ -130,7 +175,7 @@ function newPlayer(id: string): Player {
   return {
     id,
     socketId: null,
-    lastSeen: Date.now(),
+    lastSeen: sessionNow(),
     phase: "waiting",
     feed: [],
     feedDone: false,
@@ -206,9 +251,9 @@ function wakePressure() {
 }
 
 function setBeat(beat: Wake["beat"]) {
-  session.wake = { beat, at: Date.now() };
+  session.wake = { beat, at: sessionNow() };
   // The grid's clock starts with the last line, when the glass can be tapped.
-  if (beat === "go") session.deadline = Date.now() + GRID_TIMEOUT_MS;
+  if (beat === "go") session.deadline = sessionNow() + GRID_TIMEOUT_MS;
   console.log(`wake → ${beat}`);
   scheduleBroadcast();
 }
@@ -228,7 +273,7 @@ const MAX_LOOK_STEP = 30;
 function setGenome(player: Player, genome: Genome) {
   player.genome = genome;
   // A late visitor who finishes while the tank is open swims in right away.
-  if (session.stage === "open") player.openUntil = Math.max(Date.now(), session.stageAt + OPEN_INTRO_MS) + OPEN_MS;
+  if (session.stage === "open") player.openUntil = Math.max(sessionNow(), session.stageAt + OPEN_INTRO_MS) + OPEN_MS;
 }
 
 /** Reserve once, before the visitor presses OK; slots survive reconnects. */
@@ -254,7 +299,7 @@ function finishFeed(player: Player, grown = false) {
   // The phone says it's all caught up, goes dark, then the betta shows here and there at once.
   // Grown at once (`grown`: a dropped phone, a late or no start, a late arrival): an adult now,
   // its cell glowing in its neon from now on like everyone's did.
-  player.revealAt = grown ? Date.now() - GROW_MS : Date.now() + CAUGHT_MS + DARK_MS;
+  player.revealAt = grown ? sessionNow() - GROW_MS : sessionNow() + CAUGHT_MS + DARK_MS;
   setGenome(player, player.feed.length || player.feedStartedAt !== null ? genomeFromFeed(player.feed) : BLANK_GENOME);
   player.feedStats = feedStats(player.feed);
   pickNeon(player);
@@ -329,7 +374,7 @@ function phaseForStage(stage: Stage): Phase {
 
 function setStage(stage: Stage) {
   session.stage = stage;
-  session.stageAt = Date.now();
+  session.stageAt = sessionNow();
   session.deadline = null;
   session.fillAt = null;
   session.wake = null;
@@ -337,7 +382,7 @@ function setStage(stage: Stage) {
   for (const player of session.players.values()) settle(player);
   // Everyone is grown: placeholders fill every other cell while the camera pulls back, then the full grid holds.
   if (stage === "born") {
-    session.fillAt = Date.now();
+    session.fillAt = sessionNow();
     session.deadline = session.fillAt + FILL_MS + FILL_HOLD_MS;
   }
 
@@ -367,11 +412,11 @@ function setStage(stage: Stage) {
   }
   if (stage === "grid") {
     // No deadline yet: it starts with the wake's last line (setBeat "go").
-    session.wake = { beat: WAKE_BEATS[0], at: Date.now() };
+    session.wake = { beat: WAKE_BEATS[0], at: sessionNow() };
     for (const player of session.players.values()) if (isFree(player)) player.helping = nearestClosed(null);
   }
   if (stage === "open") {
-    for (const player of session.players.values()) if (player.genome) player.openUntil = Date.now() + OPEN_INTRO_MS + OPEN_MS;
+    for (const player of session.players.values()) if (player.genome) player.openUntil = sessionNow() + OPEN_INTRO_MS + OPEN_MS;
   }
   console.log(`stage → ${stage}`);
   scheduleBroadcast();
@@ -390,6 +435,11 @@ function reset() {
 }
 
 function runAdmin(command: AdminCommand) {
+  if (command.cmd === "pause") {
+    setPaused(command.on);
+    return;
+  }
+  if (session.pausedAt !== null) return;
   switch (command.cmd) {
     case "next": {
       // During the wake, step through its beats first.
@@ -453,6 +503,7 @@ function snapshot(): SessionState {
     fillAt: session.fillAt,
     gridSize: Math.max(1, session.gridSize),
     wake: session.wake && { ...session.wake, pressure: wakePressure() },
+    pausedAt: session.pausedAt,
   };
 }
 
@@ -539,7 +590,7 @@ io.on("connection", (socket) => {
       player.phase = phaseForStage(session.stage);
     }
     player.socketId = socket.id;
-    player.lastSeen = Date.now();
+    player.lastSeen = sessionNow();
     reserveSeat(player);
     settle(player);
     socket.emit("state", snapshot());
@@ -552,9 +603,10 @@ io.on("connection", (socket) => {
   });
 
   socket.on("feed", ({ roundId, events, start, done }) => {
+    if (session.pausedAt !== null) return;
     const player = playerOf(socket);
     if (roundId !== session.roundId || !player || player.feedDone || player.phase !== "input") return;
-    const now = Date.now();
+    const now = sessionNow();
     if (start && player.feedStartedAt === null) player.feedStartedAt = now;
     if (player.feedStartedAt === null) return;
     const elapsed = now - player.feedStartedAt;
@@ -586,6 +638,7 @@ io.on("connection", (socket) => {
 
   // A tap (or a shake) goes to the player's own glass, or, once they are out, to the cell they are helping.
   socket.on("effort", ({ amount }) => {
+    if (session.pausedAt !== null) return;
     const player = playerOf(socket);
     if (!player || session.stage !== "grid" || !player.genome || session.wake?.beat !== "go") return;
     const taps = Math.min(3, Math.max(0, Math.round(Number(amount) || 0)));
@@ -593,6 +646,7 @@ io.on("connection", (socket) => {
   });
 
   socket.on("help", ({ slot }) => {
+    if (session.pausedAt !== null) return;
     const player = playerOf(socket);
     if (!player || session.stage !== "grid" || !isFree(player)) return;
     const cell = cellAt(Number.isInteger(slot) ? slot : null);
@@ -604,6 +658,7 @@ io.on("connection", (socket) => {
   // Inside the cell: relayed to the projection (the cell shakes as its visitor
   // looks around); during the wake it also adds up, and cracks the glass.
   socket.on("look", (look) => {
+    if (session.pausedAt !== null) return;
     const player = playerOf(socket);
     if (!player || session.stage !== "grid" || !player.genome || player.slot === null || player.broken) return;
     const yaw = Number(look?.yaw), pitch = Number(look?.pitch);
@@ -635,6 +690,7 @@ io.on("connection", (socket) => {
   });
 
   socket.on("release", () => {
+    if (session.pausedAt !== null) return;
     const player = playerOf(socket);
     if (!player) return;
     release(player);
@@ -643,6 +699,7 @@ io.on("connection", (socket) => {
 
   // The projection saw two bettas meet in the open tank.
   socket.on("met", (pair) => {
+    if (session.pausedAt !== null) return;
     if (socket.data.role !== "screen" || !socket.data.admin || session.stage !== "open") return;
     const a = session.players.get(String(pair?.a)), b = session.players.get(String(pair?.b));
     if (!a || !b || a === b) return;
@@ -655,6 +712,7 @@ io.on("connection", (socket) => {
   });
 
   socket.on("steer", (steer) => {
+    if (session.pausedAt !== null) return;
     const player = playerOf(socket);
     if (!player || !player.genome) return;
     io.to("screens").emit("steer", { ...steer, playerId: player.id });
@@ -670,7 +728,7 @@ io.on("connection", (socket) => {
       return;
     }
     player.socketId = null;
-    player.lastSeen = Date.now();
+    player.lastSeen = sessionNow();
     if (session.stage === "open" && player.genome) player.phase = "fading";
     console.log(`- phone ${player.id.slice(0, 6)}`);
     scheduleBroadcast();
@@ -691,7 +749,8 @@ function pushGlass(player: Player, taps: number) {
 // Grid stage: the shared push leaks away, and the walls come down on their own at the deadline.
 const TICK_MS = 250;
 setInterval(() => {
-  const now = Date.now();
+  if (session.pausedAt !== null) return;
+  const now = sessionNow();
   for (const player of session.players.values()) {
     if (!player.feedDone && player.feedStartedAt !== null && now >= player.feedStartedAt + FEED_MS + FEED_GRACE_MS) {
       finishFeed(player);
@@ -717,7 +776,7 @@ setInterval(() => {
     const lastReveal = Math.max(0, ...everyone.filter((player) => player.feedDone).map((player) => player.revealAt ?? 0));
     if (ready && everyone.every((player) => player.feedDone) && now >= lastReveal + GROW_MS + REVEAL_HOLD_MS) setStage("born");
   }
-  if (session.stage === "born" && session.deadline && Date.now() >= session.deadline) {
+  if (session.stage === "born" && session.deadline && sessionNow() >= session.deadline) {
     console.log("grid full: walls up");
     setStage("grid");
   }
@@ -736,7 +795,7 @@ setInterval(() => {
       scheduleBroadcast();
     }
   }
-  if (session.deadline && Date.now() >= session.deadline) {
+  if (session.deadline && sessionNow() >= session.deadline) {
     console.log("walls down: timeout");
     setStage("open");
   }
@@ -744,7 +803,8 @@ setInterval(() => {
 
 // Remove bettas whose phones have been gone for a while.
 setInterval(() => {
-  const now = Date.now();
+  if (session.pausedAt !== null) return;
+  const now = sessionNow();
   for (const [id, player] of session.players) {
     if (!player.socketId && now - player.lastSeen > FADE_MS) {
       session.players.delete(id);

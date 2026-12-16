@@ -32,7 +32,7 @@
 // already scheduled, so the two progressions never clash.
 
 import type * as ToneModule from "tone";
-import { audioContext } from "./sound";
+import { audioContext, audioHeld } from "./sound";
 import { loadTone } from "./tone";
 
 /** One step (s), four to a bar. */
@@ -363,6 +363,7 @@ export function startEnsemble() {
     const ctx = audioContext();
     // iOS can leave the context "interrupted" (a call, the lock screen): wake it and pick up from now.
     if (ctx.state !== "running") {
+      if (audioHeld()) return;
       void ctx.resume().catch(() => {});
       nextAt = null;
       return;

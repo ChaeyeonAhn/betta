@@ -21,7 +21,8 @@ export function useBetta(hello: Hello | null, url: string | null = null) {
 
   useEffect(() => {
     if (!helloKey) return;
-    const socket: BettaSocket = io(url ?? `${window.location.protocol}//${window.location.hostname}:4000`);
+    // The browser's own timers: the screen's pause (pauseClock.ts) holds the page's, never the socket's.
+    const socket: BettaSocket = io(url ?? `${window.location.protocol}//${window.location.hostname}:4000`, { useNativeTimers: true });
     socketRef.current = socket;
 
     socket.on("connect", () => {
