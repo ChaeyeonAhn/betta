@@ -73,7 +73,7 @@ const EXIT_LEAD_MS = 3500;
  */
 type ExitPhase = "none" | "caught" | "leaving" | "gone";
 
-export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, diveFrom = 0, under = false, clockOffset, done, connected }: {
+export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, diveFrom = 0, under = false, clockOffset, done, justDone = false, connected }: {
   send: Send;
   roundId: string;
   storageKey: string;
@@ -86,6 +86,8 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
   under?: boolean;
   clockOffset: number;
   done: boolean;
+  /** The feed has only just ended (the grow started over, admin `scene`): the way out plays from its box, not skipped. */
+  justDone?: boolean;
   connected: boolean;
 }) {
   const [savedEvents] = useState(() => readEvents(storageKey, roundId));
@@ -126,7 +128,7 @@ export function FakeFeed({ send, roundId, storageKey, startedAt, called = true, 
     return () => clearTimeout(timer);
   }, [named, startRequested]);
   // Over: the box, then the way out, then the water. A phone reloaded after its feed goes straight to the water.
-  const [exit, setExit] = useState<ExitPhase>(() => (done ? "gone" : "none"));
+  const [exit, setExit] = useState<ExitPhase>(() => (done && !justDone ? "gone" : "none"));
   const [caughtBox, setCaughtBox] = useState<DOMRect | null>(null);
   useEffect(() => {
     if (!(over || done) || exit !== "none") return;

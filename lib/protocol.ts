@@ -5,6 +5,14 @@ export const STAGES = ["lobby", "input", "born", "grid", "open"] as const;
 export type Stage = (typeof STAGES)[number];
 
 /**
+ * The work's scenes, each of which the screen can start over (admin `scene`, keys 1–5):
+ * the feed (input), the betta growing up as it ends (still `input`), the pull back
+ * over the filling grid (born), breaking out (grid) and the open tank (open).
+ */
+export const SCENES = ["input", "grow", "born", "grid", "open"] as const;
+export type Scene = (typeof SCENES)[number];
+
+/**
  * Where one player is. Late joiners can complete their input independently.
  */
 export type Phase = "waiting" | "input" | "caged" | "free" | "fading";
@@ -185,6 +193,12 @@ export type SessionState = {
   wake: Wake | null;
   /** Epoch ms the work was paused for filming (admin `pause`), or null while it runs. Resuming moves every time above on by the pause. */
   pausedAt: number | null;
+  /**
+   * Goes up each time a scene is started over (admin `scene`), with that scene. The
+   * screen's and the phones' views are keyed by it, so they all start it over at once.
+   */
+  take: number;
+  takeScene: Scene | null;
 };
 
 /**
@@ -255,7 +269,9 @@ export type AdminCommand =
   /** Drop every player whose phone is disconnected, right now. */
   | { cmd: "prune" }
   /** Freeze (or resume) the whole work for filming: timers stop, every other input is ignored. */
-  | { cmd: "pause"; on: boolean };
+  | { cmd: "pause"; on: boolean }
+  /** Start one scene over, on the screen and every phone at once; while paused it waits on its first frame. */
+  | { cmd: "scene"; scene: Scene };
 
 export type Steer = { x: number; y: number };
 

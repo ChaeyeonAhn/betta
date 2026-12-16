@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useBetta } from "@/hooks/useBetta";
 import { getPlayerId, shortTag } from "@/lib/playerId";
-import { CALL_MS, DARK_MS, GROW_MS, OPEN_INTRO_MS, TAPS_PER_PLAYER, WAKE_TYPE_DELAY_MS, wakeTypedAfter, type ClientToServer, type Hello, type Steer } from "@/lib/protocol";
+import { CALL_MS, CAUGHT_MS, DARK_MS, GROW_MS, OPEN_INTRO_MS, TAPS_PER_PLAYER, WAKE_TYPE_DELAY_MS, wakeTypedAfter, type ClientToServer, type Hello, type Steer } from "@/lib/protocol";
 import { WaterBackdrop } from "@/app/_components/PaintedWater";
 import { unlockAudio } from "@/app/_components/sound";
+import { useRoomPause } from "@/app/_components/pauseClock";
 import { bloom, cardIn, crack, preloadChimes, shatter } from "@/app/_components/chimes";
 import { BettaCard } from "./card/BettaCard";
 import { TiltConsole } from "./controls/TiltConsole";
@@ -22,7 +23,8 @@ export function Phone({ room, socketUrl }: { room: string; socketUrl: string | n
   // ?debug=audio: a readout of the phone's sound over everything (AudioCheck).
   const [audioDebug, setAudioDebug] = useState(false);
   useEffect(() => setAudioDebug(new URLSearchParams(location.search).get("debug") === "audio"), []);
-  const view = <PhoneView room={room} socketUrl={socketUrl} />;
+  // Paused (pauseClock sets html[data-frozen]): nothing here takes a touch, so nothing done meanwhile is lost.
+  const view = <><PhoneView room={room} socketUrl={socketUrl} /><div className={styles.frozen} aria-hidden /></>;
   return audioDebug ? <>{view}<AudioCheck /></> : view;
 }
 
@@ -44,6 +46,8 @@ function PhoneView({ room, socketUrl }: { room: string; socketUrl: string | null
 
   const { state, clockOffset, connected, rejected, socket } = useBetta(hello, socketUrl);
   const me = state?.players.find((p) => hello?.role === "phone" && p.id === hello.playerId);
+  // The room's pause holds this phone too, on the same frame as the projection.
+  useRoomPause(state);
 
   const sendFeed = useCallback(
     (batch: Parameters<ClientToServer["feed"]>[0]) => {
@@ -67,6 +71,8 @@ function PhoneView({ room, socketUrl }: { room: string; socketUrl: string | null
   // the betta shows here and on the projection at once (revealAt).
   const revealAt = me?.revealAt == null ? null : me.revealAt - clockOffset;
   const darkened = useAfter(revealAt === null ? null : revealAt - DARK_MS);
+  // The feed only just ended: the growing up started over (admin `scene`), so the way out plays again.
+  const justDone = revealAt !== null && Date.now() < revealAt - DARK_MS - CAUGHT_MS + JUST_DONE_MS;
   // The adult forming here and on the projection at once; then, after open, the card. Each rings once, as it happens.
   const grownAt = revealAt === null ? null : revealAt + GROW_MS;
   const grown = useAfter(grownAt);
@@ -94,7 +100,7 @@ function PhoneView({ room, socketUrl }: { room: string; socketUrl: string | null
   // (FakeFeed), with the cell already waiting under it, so the cube's wire
   // lands on the cell's own and the water clears to it. The betta shows at revealAt.
   const cellUnder = waiting && me.done && me.slot !== null && me.genome
-    ? <Cell key="cell" state={state} me={me} slot={me.slot} clockOffset={clockOffset} locked
+    ? <Cell key={`cell:${state.take}`} state={state} me={me} slot={me.slot} clockOffset={clockOffset} locked
         onPush={() => {}} onLook={() => {}} />
     : null;
   // Without a seat there is no cell to show: the water, until the grid.
@@ -105,7 +111,7 @@ function PhoneView({ room, socketUrl }: { room: string; socketUrl: string | null
     return (<>
       {cellUnder}
       <FakeFeed
-        key={`${state.roundId}:${me.id}`}
+        key={`${state.roundId}:${me.id}:${state.take}`}
         storageKey={`betta-feed:${state.room}:${me.id}`}
         roundId={state.roundId}
         startedAt={me.feedStartedAt}
@@ -114,6 +120,7 @@ function PhoneView({ room, socketUrl }: { room: string; socketUrl: string | null
         under={!!cellUnder}
         clockOffset={clockOffset}
         done={me.done}
+        justDone={justDone}
         connected={connected}
         send={sendFeed}
       />
@@ -135,9 +142,9 @@ function PhoneView({ room, socketUrl }: { room: string; socketUrl: string | null
     // Out of the cell (or never had one): help break the others'. The cell keeps
     // the key it had under the feed, so its canvas carries on into the grid (no flash).
     const view = me.broken || me.slot === null
-      ? <Helper state={state} me={me} clockOffset={clockOffset} onPush={locked ? () => {} : push}
+      ? <Helper key={`helper:${state.take}`} state={state} me={me} clockOffset={clockOffset} onPush={locked ? () => {} : push}
           onHelp={(slot) => socket.current?.emit("help", { slot })} />
-      : <Cell key="cell" state={state} me={me} slot={me.slot} clockOffset={clockOffset} locked={locked}
+      : <Cell key={`cell:${state.take}`} state={state} me={me} slot={me.slot} clockOffset={clockOffset} locked={locked}
           onPush={push} onLook={(look) => socket.current?.emit("look", look)} />;
     return view;
   }
@@ -147,7 +154,7 @@ function PhoneView({ room, socketUrl }: { room: string; socketUrl: string | null
   }
 
   if (state.stage === "open" && me.genome) {
-    return <TiltConsole onSteer={sendSteer} from={state.stageAt - clockOffset + OPEN_INTRO_MS} />;
+    return <TiltConsole key={state.take} onSteer={sendSteer} from={state.stageAt - clockOffset + OPEN_INTRO_MS} />;
   }
 
   // The lobby, and any moment in between: just the water to look around in.
@@ -190,6 +197,9 @@ function Centered({ children, dim }: { children: React.ReactNode; dim?: boolean 
     </main>
   );
 }
+
+/** How soon after the feed's end a freshly mounted feed still plays its way out. */
+const JUST_DONE_MS = 1500;
 
 /** Calls `sound` when `due` turns true near `at`, not for a moment long past (a reload). */
 function useOnArrival(due: boolean, at: number | null, sound: () => void) {

@@ -25,7 +25,7 @@ pnpm dev
 
 ## Routes
 
-- `/screen?room=betta` — projection. Keys: `1`/`2` mode A/B, `Space`/`→` next stage, `R` reset, `H` hide HUD.
+- `/screen?room=betta` — projection. Keys: `Space`/`→` next stage, `R` reset, `X` drop disconnected phones, `P` setup panel, `F` pause for filming (phones too), `1`–`5` start a scene over on the screen and every phone (feed, growing up, pull back, breaking out, open tank; while paused it waits on its first frame).
 - `/phone?room=betta` — what visitors open on their phones.
 
 Phones can't reach the laptop on school Wi‑Fi or an iPhone hotspot. Use `pnpm dev:tunnel` (needs `cloudflared`) and open the `phone` URL it prints. Env read at request time: `SOCKET_URL` (betta server). The join QR on the screen is the static `public/qr-code.svg`; regenerate it if the phone URL changes.

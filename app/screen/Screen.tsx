@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useBetta } from "@/hooks/useBetta";
 import { bloomRoom, creak } from "@/app/_components/chimes";
 import { preloadEnsemble, setGrand, setLevels, startEnsemble, stopEnsemble, VOICES, type Voice } from "@/app/_components/ensemble";
-import { GROW_MS, type AdminCommand, type Hello, type Look, type Reaction, type SessionState } from "@/lib/protocol";
+import { GROW_MS, SCENES, type AdminCommand, type Hello, type Look, type Reaction, type SessionState } from "@/lib/protocol";
 import { ProjectionControls } from "./ProjectionControls";
 import { Landing } from "./Landing";
 import { WaterBackdrop } from "@/app/_components/PaintedWater";
@@ -13,8 +13,7 @@ import { Grid } from "./scenes/Grid";
 import { preloadGridReactions, REACTION_MS, type GridReactionEvent } from "./scenes/GridReaction";
 import { Open } from "./scenes/Open";
 import { STAGE_H, STAGE_W, type GridHandoff } from "./scenes/gridLayout";
-import { installPauseClock, setPageFrozen } from "./pauseClock";
-import { holdAudio } from "@/app/_components/sound";
+import { useRoomPause } from "@/app/_components/pauseClock";
 import { useAmbience } from "./useAmbience";
 import { useWakeAudio } from "./useWakeAudio";
 import styles from "./screen.module.css";
@@ -57,18 +56,15 @@ type Props = {
 
 // Admin keys (not shown anywhere): Space or → = next stage, Shift+Space = skip to born,
 // R = reset, X = drop disconnected phones, P = open or close the setup panel (ProjectionControls),
-// F = pause or resume the whole work for filming (every other key and every phone ignored meanwhile).
+// F = pause or resume the whole work for filming (every other key and every phone ignored meanwhile),
+// 1–5 = start a scene over, here and on every phone (SCENES: the feed, growing up, the pull back,
+// breaking out, the open tank); while paused it waits on its first frame.
 export function Screen({ room, adminKey, socketUrl }: Props) {
   const hello = useMemo<Hello>(() => ({ role: "screen", room, adminKey }), [room, adminKey]);
   const { state, clockOffset, connected, socket } = useBetta(hello, socketUrl);
-  // Paused for filming: the server stops the room's clock, this page its own (pauseClock.ts)
-  // and its sound, and both go on from the same frame.
-  const paused = state?.pausedAt != null;
-  useEffect(installPauseClock, []);
-  useEffect(() => {
-    setPageFrozen(paused);
-    holdAudio(paused);
-  }, [paused]);
+  // Paused for filming: the server stops the room's clock, this page and every phone their own
+  // (pauseClock.ts) and their sound, and all go on from the same frame.
+  const paused = useRoomPause(state);
   const [diveArmed, setDiveArmed] = useState(false);
   const onDiveEnd = useCallback(() => setDiveArmed(false), []);
   const frame = useRef<HTMLDivElement>(null);
@@ -169,6 +165,17 @@ export function Screen({ room, adminKey, socketUrl }: Props) {
     if (!connected) setDiveArmed(false);
   }, [connected]);
 
+  // The feed started over (admin `scene`, key 1): the projection dives in again, as from the lobby.
+  const take = state?.take;
+  const lastTake = useRef(take);
+  useEffect(() => {
+    if (take === undefined || take === lastTake.current) return;
+    // The first snapshot (a reload) only notes the take: no dive for a scene already under way.
+    const seen = lastTake.current !== undefined;
+    lastTake.current = take;
+    if (seen && state?.takeScene === "input" && state.stage === "input") setDiveArmed(true);
+  }, [take, state]);
+
   useEffect(() => {
     const send = (command: AdminCommand) => socket.current?.emit("admin", command);
     // By physical key (event.code), so a Korean (or any other) input mode doesn't turn R into ㄱ.
@@ -182,7 +189,10 @@ export function Screen({ room, adminKey, socketUrl }: Props) {
         if (event.code !== "Space") return;
         (control as HTMLElement).blur();
       }
-      if (event.code === "KeyF" && !event.metaKey && !event.ctrlKey && !event.altKey) send({ cmd: "pause", on: !paused });
+      const plain = !event.metaKey && !event.ctrlKey && !event.altKey;
+      if (event.code === "KeyF" && plain) send({ cmd: "pause", on: !paused });
+      // A scene started over while paused waits on its first frame.
+      else if (/^Digit[1-5]$/.test(event.code) && plain) send({ cmd: "scene", scene: SCENES[Number(event.code.slice(5)) - 1] });
       else if (paused) return;
       else if (event.code === "Space" && event.shiftKey && state?.stage === "input") send({ cmd: "goto", stage: "born" });
       else if (advance) send({ cmd: "next" });
@@ -258,13 +268,13 @@ export function Screen({ room, adminKey, socketUrl }: Props) {
   const gridState = caged ? state : leaving;
 
   return (
-    <main className={styles.root} data-stage={stage} data-connected={connected} data-frozen={paused}>
+    <main className={styles.root} data-stage={stage} data-connected={connected}>
       <div ref={frame} className={styles.frame} style={{ width: STAGE_W, height: STAGE_H }}>
         {stage === "open" && state && (
-          <Open players={players} gridSize={state.gridSize} socket={socket} handoff={handoff.current} onReady={onOpenReady} />
+          <Open key={state.take} players={players} gridSize={state.gridSize} socket={socket} handoff={handoff.current} onReady={onOpenReady} />
         )}
         {gridState && (
-          <div key={gridState.roundId} className={styles.gridLayer} data-leaving={!caged && openReady}
+          <div key={`${gridState.roundId}:${gridState.take}`} className={styles.gridLayer} data-leaving={!caged && openReady}
             style={{ animationDuration: `${GRID_FADE_MS}ms` }}>
             <Grid state={gridState} clockOffset={clockOffset} handoff={handoff.current} leaving={!caged && openReady}
               looks={looks.current}

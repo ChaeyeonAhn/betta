@@ -41,6 +41,13 @@
   box-sizing: border-box;
 }
 
+/* Paused for filming, the screen and every phone (pauseClock.ts pauses what was running; this, anything that starts meanwhile). */
+html[data-frozen] *,
+html[data-frozen] *::before,
+html[data-frozen] *::after {
+  animation-play-state: paused !important;
+}
+
 html,
 body {
   margin: 0;

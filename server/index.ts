@@ -33,6 +33,7 @@ import {
   STIR_TAPS,
   TAPS_PER_PLAYER,
   STAGES,
+  SCENES,
   BLANK_GENOME,
   type AdminCommand,
   type ClientToServer,
@@ -40,6 +41,7 @@ import {
   type Genome,
   type Phase,
   type ReactionKind,
+  type Scene,
   type ServerToClient,
   type SessionState,
   type Stage,
@@ -120,6 +122,9 @@ const session = {
   departed: new Map<string, Player>(),
   /** Paused for filming (admin `pause`): epoch ms it paused at, or null while the work runs. */
   pausedAt: null as number | null,
+  /** Scenes started over so far (admin `scene`), and the last one: the clients key their views by it. */
+  take: 0,
+  takeScene: null as Scene | null,
 };
 
 /**
@@ -145,21 +150,30 @@ function setPaused(on: boolean) {
   } else {
     const by = Date.now() - session.pausedAt!;
     session.pausedAt = null;
-    const later = (at: number | null) => (at === null ? null : at + by);
-    session.stageAt += by;
-    session.fillAt = later(session.fillAt);
-    session.deadline = later(session.deadline);
-    if (session.wake) session.wake = { ...session.wake, at: session.wake.at + by };
-    for (const player of [...session.players.values(), ...session.departed.values()]) {
-      player.lastSeen += by;
-      player.feedStartedAt = later(player.feedStartedAt);
-      player.openUntil = later(player.openUntil);
-      player.revealAt = later(player.revealAt);
-      if (player.idleAt) player.idleAt += by;
-    }
+    shiftTimes(by);
     console.log(`resumed after ${(by / 1000).toFixed(1)} s`);
   }
-  // At once, not batched: the screen freezes (and picks up) the moment this lands.
+  broadcastNow();
+}
+
+/** Every stored session time moves on by `by` ms: the pause it spent is skipped. */
+function shiftTimes(by: number) {
+  const later = (at: number | null) => (at === null ? null : at + by);
+  session.stageAt += by;
+  session.fillAt = later(session.fillAt);
+  session.deadline = later(session.deadline);
+  if (session.wake) session.wake = { ...session.wake, at: session.wake.at + by };
+  for (const player of [...session.players.values(), ...session.departed.values()]) {
+    player.lastSeen += by;
+    player.feedStartedAt = later(player.feedStartedAt);
+    player.openUntil = later(player.openUntil);
+    player.revealAt = later(player.revealAt);
+    if (player.idleAt) player.idleAt += by;
+  }
+}
+
+/** At once, not batched: the screen and the phones freeze (and pick up, or start over) the moment this lands. */
+function broadcastNow() {
   if (broadcastTimer) clearTimeout(broadcastTimer);
   broadcastTimer = null;
   io.emit("state", snapshot());
@@ -396,7 +410,8 @@ function setStage(stage: Stage) {
     if (player.phase !== "fading" || stage === "input") player.phase = phaseForStage(stage);
   }
 
-  if (stage === "input" || stage === "grid") {
+  // Also at `born`, for the pull back started over from later on (admin `scene`).
+  if (stage === "input" || stage === "born" || stage === "grid") {
     for (const player of session.players.values()) {
       player.effort = 0;
       player.broken = false;
@@ -434,9 +449,68 @@ function reset() {
   setStage("lobby");
 }
 
+/**
+ * Start one scene over (admin `scene`, the screen's keys 1–5), on the screen and
+ * every phone at once: they key their views by `take`, so each starts its own
+ * part of the scene from the top, on the times set here.
+ *
+ *   input  a new round: every feed, betta and neon is gone, seats stay; the
+ *          projection dives in again and the phones ring after CALL_MS
+ *   grow   bettas and neons stay; any feed still going ends now, and every
+ *          phone shows "you're all caught up!" at once, then every betta grows up
+ *   born   the pull back over the filling grid
+ *   grid   the walls go up and the wake starts over
+ *   open   the open tank (bettas start where the grid last left them)
+ */
+function restartScene(scene: Scene) {
+  session.take++;
+  session.takeScene = scene;
+  console.log(`scene → ${scene} (take ${session.take})`);
+  const everyone = () => session.players.values();
+  if (scene === "input") {
+    session.roundId = randomUUID();
+    for (const [id, player] of session.players) {
+      session.players.set(id, { ...newPlayer(id), socketId: player.socketId, lastSeen: player.lastSeen, slot: player.slot });
+    }
+    session.departed.clear();
+    setStage("input");
+    return;
+  }
+  if (scene === "grow") {
+    setStage("input");
+    // As if the call and the wait for late starters were long over: the room moves on to
+    // the pull back as soon as every betta is an adult (the input tick).
+    session.stageAt = sessionNow() - CALL_MS - START_WINDOW_MS;
+    const now = sessionNow();
+    for (const player of everyone()) {
+      if (!player.feedDone) finishFeed(player);
+      player.revealAt = now + CAUGHT_MS + DARK_MS;
+      player.phase = "caged";
+    }
+    return;
+  }
+  for (const player of everyone()) {
+    player.openUntil = null;
+    if (scene === "open") player.met = 0;
+  }
+  setStage(scene);
+}
+
 function runAdmin(command: AdminCommand) {
   if (command.cmd === "pause") {
     setPaused(command.on);
+    return;
+  }
+  if (command.cmd === "scene") {
+    if (!SCENES.includes(command.scene)) return;
+    // Paused: the pause so far is skipped and it pauses again from now, so the scene's
+    // times are this moment's and it waits on its first frame for the resume.
+    if (session.pausedAt !== null) {
+      shiftTimes(Date.now() - session.pausedAt);
+      session.pausedAt = Date.now();
+    }
+    restartScene(command.scene);
+    broadcastNow();
     return;
   }
   if (session.pausedAt !== null) return;
@@ -504,6 +578,8 @@ function snapshot(): SessionState {
     gridSize: Math.max(1, session.gridSize),
     wake: session.wake && { ...session.wake, pressure: wakePressure() },
     pausedAt: session.pausedAt,
+    take: session.take,
+    takeScene: session.takeScene,
   };
 }
 
